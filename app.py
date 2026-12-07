@@ -223,7 +223,7 @@ $("f").onsubmit = function(ev){
 
 @app.route("/", methods=["GET"])
 def home():
-    return "ok", 200
+    return "ok v2 key=%s" % ("set%d" % len(LINK_KEY) if LINK_KEY else "unset"), 200
 
 
 @app.route("/<key>/", methods=["GET"])

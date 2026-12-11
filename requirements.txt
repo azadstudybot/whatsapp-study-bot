@@ -3,4 +3,6 @@ gunicorn
 requests
 google-genai
 python-docx
+imageio-ffmpeg
+gTTS
 playwright

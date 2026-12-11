@@ -463,14 +463,17 @@ WELCOME = """नमस्ते आज़ाद! मैं आपका स्�
 
 लिखकर भेजिए, या माइक दबाकर आवाज़ में बोलिए। जवाब आवाज़ में सुनने के लिए नीचे "आवाज़ में सुनो" दबाइए।
 
-नीचे के बटन:
-आवाज़ में सुनो - पिछला जवाब आवाज़ में सुनिए
-नई बातचीत - नई शुरुआत
-मदद - सारे निर्देश"""
+जो चाहें टाइप कीजिए:
+/form - फ़ॉर्म के लिए आपकी जानकारी
+/quiz - अभ्यास के 5 सवाल
+/notes विषय - नोट्स की Word फ़ाइल
+/jobs - ताज़ा सरकारी भर्तियाँ
+/voice - पिछला जवाब आवाज़ में
+/help - सारे निर्देश"""
 
 HELP = """कैसे इस्तेमाल करें:
 
-1. सवाल लिखकर भेजिए, या माइक दबाकर बोलिए। हर जवाब पहले लिखकर आएगा, फिर उसी जवाब की आवाज़ आएगी (आवाज़ बनने में थोड़ा समय लगता है)।
+1. सवाल लिखकर भेजिए, या माइक दबाकर बोलिए। हर जवाब पहले लिखकर आएगा, फिर उसी जवाब की आवाज़ आएगी (आवाज़ बनने में थोड़ा समय लगता है)। कोई बटन नहीं है - सब कुछ टाइप करके या बोलकर।
 2. फ़ोटो या PDF भेजिए - उसे पढ़कर जवाब दूँगा।
 3. "आवाज़ में सुनो" दबाने पर पिछला जवाब आवाज़ में आएगा।
 4. "नई बातचीत" दबाने पर पुरानी बात भूल जाऊँगा।
@@ -496,11 +499,8 @@ HELP = """कैसे इस्तेमाल करें:
 /script विषय - YouTube स्क्रिप्ट
 /reminders - सेट किए याद दिलाना"""
 
-MAIN_KEYBOARD = {
-    "keyboard": [["क्विज़", "नोट्स"], ["नौकरी", "फ़ॉर्म सहायक"], ["आवाज़ में सुनो"], ["नई बातचीत", "मदद"]],
-    "resize_keyboard": True,
-    "is_persistent": True,
-}
+REMOVE_KB = {"remove_keyboard": True}
+_kb_cleared = set()
 
 _sessions = {}
 _last_reply = {}
@@ -529,8 +529,9 @@ def tg_send_text(chat_id, text, kb=True):
     chunks = [text[i:i + 3500] for i in range(0, len(text), 3500)] or [text]
     for i, chunk in enumerate(chunks):
         params = {"chat_id": chat_id, "text": chunk, "disable_web_page_preview": True}
-        if kb and i == len(chunks) - 1:
-            params["reply_markup"] = MAIN_KEYBOARD
+        if kb and i == len(chunks) - 1 and chat_id not in _kb_cleared:
+            params["reply_markup"] = REMOVE_KB
+            _kb_cleared.add(chat_id)
         tg_call("sendMessage", params)
 
 

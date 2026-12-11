@@ -85,6 +85,14 @@ def clean_text(t):
     return t.strip()
 
 
+def _model_order():
+    order = [_model_ok["name"]] + [m for m in MODEL_CANDIDATES if m != _model_ok["name"]]
+    for extra in ("gemini-flash-latest", "gemini-3.5-flash", "gemini-2.5-flash"):
+        if extra not in order:
+            order.append(extra)
+    return order
+
+
 def ask_gemini(prompt, history=None, media_bytes=None, mime_type=None, system=None):
     contents = []
     for turn in (history or [])[-12:]:
@@ -97,9 +105,8 @@ def ask_gemini(prompt, history=None, media_bytes=None, mime_type=None, system=No
         parts.append(types.Part.from_bytes(data=media_bytes, mime_type=mime_type))
     parts.append(types.Part.from_text(text=prompt))
     contents.append(types.Content(role="user", parts=parts))
-    order = [_model_ok["name"]] + [m for m in MODEL_CANDIDATES if m != _model_ok["name"]]
     last_err = None
-    for model in order:
+    for model in _model_order():
         try:
             response = client.models.generate_content(
                 model=model,
@@ -110,11 +117,8 @@ def ask_gemini(prompt, history=None, media_bytes=None, mime_type=None, system=No
             return response.text or ""
         except Exception as e:
             last_err = e
-            s = repr(e)
-            if "NOT_FOUND" in s or "404" in s or "no longer available" in s:
-                print("model unavailable:", model, flush=True)
-                continue
-            raise
+            print("ask_gemini fallback:", model, repr(e)[:160], flush=True)
+            continue
     raise last_err
 
 
@@ -470,7 +474,9 @@ HELP = """कैसे इस्तेमाल करें:
 3. "आवाज़ में सुनो" दबाने पर पिछला जवाब आवाज़ में आएगा।
 4. "नई बातचीत" दबाने पर पुरानी बात भूल जाऊँगा।
 5. Word फ़ाइल चाहिए तो लिखिए - "इसका Word फ़ाइल बनाओ"।
-6. "फ़ॉर्म सहायक" दबाइए या /form लिखिए - किसी भी फ़ॉर्म के लिए आपकी पूरी जानकारी एक-एक लाइन में मिलेगी।
+6. /quiz - 5 सवालों का अभ्यास। /ans 1 3 2 4 1 से जवाब जाँचिए।
+7. /notes विषय - उस विषय के नोट्स Word फ़ाइल में।
+8. "फ़ॉर्म सहायक" दबाइए या /form लिखिए - किसी भी फ़ॉर्म के लिए आपकी पूरी जानकारी एक-एक लाइन में मिलेगी।
    असली फ़ॉर्म भरना - किसी पोर्टल में लॉगिन करके भरना - अभी नहीं है। वह आगे आएगा।
 
 सीधे कमांड:
@@ -478,10 +484,13 @@ HELP = """कैसे इस्तेमाल करें:
 /help - यह मदद
 /voice - पिछला जवाब आवाज़ में
 /new - नई बातचीत
-/form - फ़ॉर्म के लिए आपकी जानकारी"""
+/form - फ़ॉर्म के लिए आपकी जानकारी
+/quiz - अभ्यास के 5 सवाल
+/ans - क्विज़ के जवाब जाँचें
+/notes विषय - नोट्स की Word फ़ाइल"""
 
 MAIN_KEYBOARD = {
-    "keyboard": [["फ़ॉर्म सहायक"], ["आवाज़ में सुनो"], ["नई बातचीत", "मदद"]],
+    "keyboard": [["क्विज़", "नोट्स"], ["फ़ॉर्म सहायक"], ["आवाज़ में सुनो"], ["नई बातचीत", "मदद"]],
     "resize_keyboard": True,
     "is_persistent": True,
 }
@@ -647,6 +656,74 @@ def tg_send_voice(chat_id, ogg_path):
         print("tg voice error", repr(e)[:200], flush=True)
 
 
+
+QUIZ_STATE = {}
+
+QUIZ_PROMPT = """DSSSB MTS परीक्षा की तैयारी के लिए 5 बहुविकल्पीय प्रश्न हिंदी में बनाइए।
+विषय: %s
+हर प्रश्न बहुत छोटा रखें, चार विकल्प छोटे शब्दों में।
+सिर्फ़ JSON दीजिए, कुछ और नहीं:
+{"questions":[{"q":"प्रश्न","options":["विकल्प1","विकल्प2","विकल्प3","विकल्प4"],"answer":2,"why":"एक छोटी पंक्ति में कारण"}]}
+answer में सही विकल्प का नंबर 1 से 4 तक।"""
+
+NOTES_PROMPT = """विषय: %s
+इस विषय पर DSSSB MTS परीक्षा के लिए छोटे, साफ़ नोट्स हिंदी में बनाइए।
+पहली पंक्ति में सिर्फ़ [DOCX: शीर्षक] लिखें, फिर नीचे नोट्स दें।
+नोट्स में मुख्य बातें, आसान भाषा, छोटे वाक्य, कोई तारा या हैश नहीं।"""
+
+
+def json_gemini(prompt, system=None):
+    last = None
+    for model in _model_order():
+        try:
+            resp = client.models.generate_content(
+                model=model,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    system_instruction=system or TG_SYSTEM,
+                    response_mime_type="application/json"),
+            )
+            _model_ok["name"] = model
+            return json.loads(resp.text or "{}")
+        except Exception as e:
+            last = e
+            print("json_gemini fallback:", model, repr(e)[:160], flush=True)
+            continue
+    raise last
+
+
+def quiz_text(items):
+    lines = ["क्विज़ - 5 प्रश्न", ""]
+    for i, it in enumerate(items, 1):
+        lines.append("%d. %s" % (i, it.get("q", "")))
+        for j, opt in enumerate(it.get("options", [])[:4], 1):
+            lines.append("   %d) %s" % (j, opt))
+        lines.append("")
+    lines.append("जवाब भेजिए ऐसे: /ans 1 3 2 4 1")
+    lines.append("यानी क्रम से हर प्रश्न का विकल्प नंबर।")
+    lines.append("सीधे जवाब देखने हैं तो सिर्फ़ /ans भेजिए।")
+    return "\n".join(lines)
+
+
+def grade_text(items, picks):
+    if not picks:
+        return "जवाब: " + ", ".join("%d - विकल्प %s" % (i, it.get("answer")) for i, it in enumerate(items, 1))
+    right = 0
+    out = []
+    for i, it in enumerate(items, 1):
+        ans = it.get("answer")
+        if i <= len(picks):
+            if picks[i - 1] == ans:
+                right += 1
+                out.append("%d - सही" % i)
+            else:
+                out.append("%d - गलत, सही जवाब %s. %s" % (i, ans, it.get("why", "")))
+        else:
+            out.append("%d - छोड़ा, सही जवाब %s" % (i, ans))
+    head = "आपके %d में से %d सही।" % (len(items), right)
+    return head + "\n" + "\n".join(out)
+
+
 def tg_handle(update):
     try:
         msg = update.get("message") or update.get("edited_message")
@@ -680,6 +757,68 @@ def tg_handle(update):
             if len(parts) > 1 and parts[1].strip() and not text.startswith("फ़ॉर्म") and not text.startswith("फॉर्म"):
                 head = "फ़ॉर्म सहायक - " + parts[1].strip() + "\n\n"
             tg_send_text(chat_id, head + FORM_TEXT)
+            return
+        if text in ("क्विज़", "क्विज") and not low.startswith("/"):
+            text = "/quiz"
+            low = "/quiz"
+        if text == "नोट्स":
+            tg_send_text(chat_id, "किस विषय के नोट्स चाहिए? ऐसे लिखिए: /notes भारतीय संविधान")
+            return
+        if low.startswith("/quiz"):
+            topic = text.split(maxsplit=1)[1].strip() if len(text.split()) > 1 else "सामान्य ज्ञान, गणित, तर्क और अंग्रेज़ी में से कोई एक"
+            tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
+            try:
+                data = json_gemini(QUIZ_PROMPT % topic)
+                items = data.get("questions") or []
+            except Exception as e:
+                print("quiz error", repr(e)[:300], flush=True)
+                items = []
+            if not items:
+                tg_send_text(chat_id, "अभी प्रश्न नहीं बन पाए। थोड़ी देर बाद फिर /quiz भेजिए।")
+                return
+            QUIZ_STATE[chat_id] = items
+            body = quiz_text(items)
+            tg_send_text(chat_id, body)
+            tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
+            vp = make_voice(body)
+            if vp:
+                tg_send_voice(chat_id, vp)
+            return
+        if low.startswith("/ans"):
+            items = QUIZ_STATE.get(chat_id) or []
+            if not items:
+                tg_send_text(chat_id, "पहले /quiz भेजिए, फिर जवाब दीजिए।")
+                return
+            rest = text[4:].strip()
+            picks = [int(n) for n in re.findall(r"[1-4]", rest)]
+            body = grade_text(items, picks)
+            tg_send_text(chat_id, body)
+            tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
+            vp = make_voice(body)
+            if vp:
+                tg_send_voice(chat_id, vp)
+            if picks:
+                QUIZ_STATE.pop(chat_id, None)
+            return
+        if low.startswith("/notes"):
+            parts = text.split(maxsplit=1)
+            topic = parts[1].strip() if len(parts) > 1 else ""
+            if not topic:
+                tg_send_text(chat_id, "किस विषय के नोट्स चाहिए? ऐसे लिखिए: /notes भारतीय संविधान")
+                return
+            tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
+            raw = ask_gemini(NOTES_PROMPT % topic, system=TG_SYSTEM)
+            reply, fid, filename = make_reply(raw)
+            short = reply[:300] if reply else "नोट्स तैयार हैं।"
+            tg_send_text(chat_id, short)
+            if fid:
+                tg_send_document(chat_id, _files[fid][0], filename)
+            else:
+                tg_send_text(chat_id, "फ़ाइल नहीं बन पाई, पूरा पाठ ऊपर है।")
+            tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
+            vp = make_voice(short)
+            if vp:
+                tg_send_voice(chat_id, vp)
             return
         if low.startswith("/voice") or low.startswith("/awaaz") or text == "आवाज़ में सुनो":
             last = _last_reply.get(chat_id)
@@ -747,6 +886,10 @@ def tg_handle(update):
             _last_reply[chat_id] = reply
     except Exception as e:
         print("tg handle error", repr(e)[:400], flush=True)
+        try:
+            tg_send_text(chat_id, "माफ़ कीजिए, अभी जवाब नहीं बन पाया। थोड़ी देर बाद फिर भेजिए।")
+        except Exception:
+            pass
 
 
 @app.route("/health", methods=["GET"])

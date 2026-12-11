@@ -472,6 +472,11 @@ WELCOME = """नमस्ते आज़ाद! मैं आपका स्�
 /pdf विषय - छोटा PDF
 /book विषय 100 - बड़ी किताब
 /continue - अधूरी किताब आगे
+/login dsssb - पोर्टल में लॉगिन
+/otp कोड - लॉगिन का OTP
+/pages - पोर्टल के लिंक
+/fill 3 - उस लिंक का फ़ॉर्म भरें
+/submit - आपकी हाँ के बाद जमा
 /voice - पिछला जवाब आवाज़ में
 /help - सारे निर्देश"""
 
@@ -489,7 +494,8 @@ HELP = """कैसे इस्तेमाल करें:
 10. "कल सुबह 8 बजे याद दिलाना" कहिए - उस समय बॉट याद दिलाएगा। /reminders से सूची।
 11. /open लिंक - कोई सार्वजनिक पेज खोलकर उसका जवाब हिंदी में। लॉगिन वाले पेज नहीं खोलता।
 12. /pdf विषय - छोटा PDF। /book विषय 100 - बड़ी किताब PDF में, भाग-भाग करके। /continue - अधूरी किताब आगे बढ़ाइए।
-13. /form - किसी भी फ़ॉर्म के लिए आपकी पूरी जानकारी एक-एक लाइन में।
+13. पोर्टल पर लॉगिन और फ़ॉर्म: /login dsssb, फिर /otp 123456, फिर /pages, /fill 3, और आपकी हाँ के बाद /submit। /logout से सेशन मिटता है।
+14. /form - किसी भी फ़ॉर्म के लिए आपकी पूरी जानकारी एक-एक लाइन में।
     /form dsssb या /form ssc या /form rrb - उस पोर्टल के कदम और हर कदम पर चाहिए दस्तावेज़।
    असली फ़ॉर्म भरना - किसी पोर्टल में लॉगिन करके भरना - अभी नहीं है। वह आगे आएगा।
 
@@ -1230,6 +1236,408 @@ def book_run(chat_id, st):
         tg_send_voice(chat_id, vp)
 
 
+# ---------------- portal login + form filling ----------------
+PORTAL_DIR = "/tmp/portal"
+PORTAL_LOCK = threading.Lock()
+
+PORTALS = {
+    "dsssb": {"name": "DSSSB", "url": "https://dsssbonline.nic.in/", "user": "DSSSB_USER", "pw": "DSSSB_PASS"},
+    "ssc": {"name": "SSC", "url": "https://ssc.gov.in/", "user": "SSC_USER", "pw": "SSC_PASS"},
+    "rrb": {"name": "RRB", "url": "https://www.rrbonlinereg.co.in/", "user": "RRB_USER", "pw": "RRB_PASS"},
+}
+
+PROFILE_FIELDS = [
+    (["father", "पिता", "pita", "guardian"], "अजय कुमार"),
+    (["mother", "माता", "mata"], "शारदा देवी"),
+    (["dob", "birth", "जन्म"], "10/08/2004"),
+    (["aadhaar", "aadhar", "आधार"], "897098290635"),
+    (["udid", "disability", "दिव्यांग"], "UP2210220020003207"),
+    (["email", "ईमेल", "mail"], "azkumar4444@gmail.com"),
+    (["mobile", "phone", "मोबाइल", "contact"], "8840808108"),
+    (["pincode", "pin code", "पिन"], "262802"),
+    (["address", "पता"], "गाँव सिंघाहर, पोस्ट अलीपुर, गोला गोकरन नाथ, ज़िला खीरी, उत्तर प्रदेश"),
+    (["surname", "last name"], "Kumar"),
+    (["name", "नाम"], "Azad Kumar"),
+]
+
+
+def _portal_dir(chat_id):
+    d = os.path.join(PORTAL_DIR, str(chat_id))
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def _portal_state_path(chat_id):
+    return os.path.join(_portal_dir(chat_id), "state.json")
+
+
+def _portal_load(chat_id):
+    try:
+        with open(_portal_state_path(chat_id)) as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def _portal_save(chat_id, st):
+    try:
+        with open(_portal_state_path(chat_id), "w") as f:
+            json.dump(st, f, ensure_ascii=False)
+    except Exception as e:
+        print("portal state error", repr(e)[:150], flush=True)
+
+
+def _portal_creds(key):
+    p = PORTALS[key]
+    u = (os.environ.get(p["user"]) or _secret_file(p["user"].lower())).strip()
+    w = (os.environ.get(p["pw"]) or _secret_file(p["pw"].lower())).strip()
+    if not u or not w:
+        return None
+    return u, w
+
+
+def _launch_browser(p):
+    return p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage",
+                                                  "--disable-gpu", "--no-zygote", "--single-process"])
+
+
+def _has_captcha(pg):
+    try:
+        if "captcha" in (pg.content() or "").lower():
+            return True
+    except Exception:
+        pass
+    return False
+
+
+def _label_for(pg, el):
+    try:
+        aria = el.get_attribute("aria-label")
+        if aria:
+            return aria.strip()
+        idv = el.get_attribute("id")
+        if idv:
+            lab = pg.query_selector('label[for="%s"]' % idv)
+            if lab:
+                return (lab.inner_text() or "").strip()
+        txt = el.evaluate("e => { const l = e.closest('label'); if (l) return l.innerText;"
+                          " const p = e.parentElement; return p ? p.innerText.slice(0, 90) : ''; }")
+        return (txt or "").strip()
+    except Exception:
+        return ""
+
+
+def _match_value(hay):
+    for keys, val in PROFILE_FIELDS:
+        for k in keys:
+            if k in hay:
+                return val
+    return ""
+
+
+def _mask(v):
+    v = str(v)
+    if len(v) >= 8 and v.isdigit():
+        return v[:4] + "****" + v[-2:]
+    return v
+
+
+def portal_login(chat_id, key):
+    p = PORTALS[key]
+    creds = _portal_creds(key)
+    if not creds:
+        tg_send_text(chat_id, "%s का लॉगिन अभी सेट नहीं है। सेट होते ही बता दूँगा।" % p["name"])
+        return
+    user, password = creds
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pw:
+        b = _launch_browser(pw)
+        try:
+            ctx = b.new_context()
+            pg = ctx.new_page()
+            pg.goto(p["url"], timeout=60000)
+            pg.wait_for_timeout(1500)
+            if _has_captcha(pg):
+                tg_send_text(chat_id, "%s के लॉगिन पेज पर कैप्चा है। कैप्चा मैं नहीं भर सकता। यह कदम आपको अपने फ़ोन से करना होगा।" % p["name"])
+                return
+            pwd_el = pg.query_selector("input[type=password]")
+            if not pwd_el:
+                tg_send_text(chat_id, "%s के पेज पर लॉगिन का खाना नहीं मिला। पेज बदला हो सकता है।" % p["name"])
+                return
+            user_el = pg.query_selector("input[name*='user' i], input[id*='user' i], input[name*='login' i], input[type=text]")
+            if not user_el:
+                tg_send_text(chat_id, "यूज़र नेम का खाना नहीं मिला।")
+                return
+            user_el.fill(user)
+            pwd_el.fill(password)
+            btn = pg.query_selector("input[type=submit], button[type=submit], input[value*='Login' i]")
+            if btn:
+                btn.click()
+            else:
+                pwd_el.press("Enter")
+            pg.wait_for_timeout(4000)
+            otp_el = pg.query_selector("input[name*='otp' i], input[id*='otp' i], input[placeholder*='otp' i]")
+            st = {"portal": key, "stage": "await_otp" if otp_el else "logged_in", "url": pg.url}
+            ctx.storage_state(path=os.path.join(_portal_dir(chat_id), "auth.json"))
+            _portal_save(chat_id, st)
+            if otp_el:
+                tg_send_text(chat_id, "%s का यूज़र नेम और पासवर्ड भर दिया। अब OTP आया हो तो ऐसे भेजिए: /otp 123456\nOTP एक बार इस्तेमाल होगा और तुरंत मिट जाएगा।" % p["name"])
+            else:
+                tg_send_text(chat_id, "%s में लॉगिन हो गया। अब /pages भेजिए।" % p["name"])
+        except Exception as e:
+            print("portal login error", repr(e)[:300], flush=True)
+            tg_send_text(chat_id, "%s में लॉगिन नहीं हो पाया। पेज खुला पर आगे नहीं बढ़ा।" % p["name"])
+        finally:
+            try:
+                b.close()
+            except Exception:
+                pass
+
+
+def portal_otp(chat_id, code):
+    st = _portal_load(chat_id)
+    key = st.get("portal")
+    if not key or st.get("stage") != "await_otp":
+        tg_send_text(chat_id, "अभी OTP का कोई इंतज़ार नहीं है। पहले /login dsssb भेजिए।")
+        return
+    p = PORTALS[key]
+    auth = os.path.join(_portal_dir(chat_id), "auth.json")
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pw:
+        b = _launch_browser(pw)
+        try:
+            ctx = b.new_context(storage_state=auth if os.path.exists(auth) else None)
+            pg = ctx.new_page()
+            pg.goto(st.get("url") or p["url"], timeout=60000)
+            el = pg.query_selector("input[name*='otp' i], input[id*='otp' i], input[placeholder*='otp' i]")
+            if not el:
+                tg_send_text(chat_id, "OTP का खाना नहीं मिला। लॉगिन फिर से कीजिए: /login " + key)
+                return
+            el.fill(code)
+            code = None
+            btn = pg.query_selector("input[type=submit], button[type=submit], button:has-text('Verify')")
+            if btn:
+                btn.click()
+            else:
+                el.press("Enter")
+            pg.wait_for_timeout(4000)
+            ctx.storage_state(path=auth)
+            st["stage"] = "logged_in"
+            st["url"] = pg.url
+            _portal_save(chat_id, st)
+            tg_send_text(chat_id, "%s में लॉगिन पूरा हुआ। अब /pages भेजिए।" % p["name"])
+        except Exception as e:
+            print("portal otp error", repr(e)[:300], flush=True)
+            tg_send_text(chat_id, "OTP लगाने में दिक्कत आई। फिर से /login भेजिए।")
+        finally:
+            try:
+                b.close()
+            except Exception:
+                pass
+
+
+def portal_pages(chat_id):
+    st = _portal_load(chat_id)
+    key = st.get("portal")
+    if not key or st.get("stage") != "logged_in":
+        tg_send_text(chat_id, "पहले लॉगिन कीजिए: /login dsssb")
+        return
+    p = PORTALS[key]
+    auth = os.path.join(_portal_dir(chat_id), "auth.json")
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pw:
+        b = _launch_browser(pw)
+        try:
+            ctx = b.new_context(storage_state=auth if os.path.exists(auth) else None)
+            pg = ctx.new_page()
+            pg.goto(st.get("url") or p["url"], timeout=60000)
+            pg.wait_for_timeout(1500)
+            links = []
+            for a in pg.query_selector_all("a"):
+                try:
+                    if not a.is_visible():
+                        continue
+                    t = (a.inner_text() or "").strip().replace("\n", " ")
+                    href = a.get_attribute("href") or ""
+                    if t and len(t) < 80 and href and not href.startswith("#"):
+                        if (t, href) not in links:
+                            links.append((t, href))
+                except Exception:
+                    continue
+            links = links[:12]
+            st["links"] = links
+            st["url"] = pg.url
+            _portal_save(chat_id, st)
+            if not links:
+                tg_send_text(chat_id, "पोर्टल पर कोई लिंक नहीं दिखा। पेज बदला हो सकता है।")
+                return
+            lines = ["%s पर ये लिंक दिख रहे हैं:" % p["name"]]
+            for i, (t, _h) in enumerate(links, 1):
+                lines.append("%d - %s" % (i, t))
+            lines.append("")
+            lines.append("जिसे खोलना हो, उसका नंबर भेजिए: /fill 3")
+            tg_send_text(chat_id, "\n".join(lines))
+        except Exception as e:
+            print("portal pages error", repr(e)[:300], flush=True)
+            tg_send_text(chat_id, "पोर्टल के पेज नहीं खुल पाए।")
+        finally:
+            try:
+                b.close()
+            except Exception:
+                pass
+
+
+def portal_fill(chat_id, num):
+    st = _portal_load(chat_id)
+    key = st.get("portal")
+    if not key or st.get("stage") != "logged_in":
+        tg_send_text(chat_id, "पहले लॉगिन कीजिए: /login dsssb")
+        return
+    links = st.get("links") or []
+    if not links or not str(num).isdigit() or not (1 <= int(num) <= len(links)):
+        tg_send_text(chat_id, "पहले /pages भेजिए, फिर उसका नंबर: /fill 3")
+        return
+    p = PORTALS[key]
+    title, href = links[int(num) - 1]
+    auth = os.path.join(_portal_dir(chat_id), "auth.json")
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pw:
+        b = _launch_browser(pw)
+        try:
+            ctx = b.new_context(storage_state=auth if os.path.exists(auth) else None)
+            pg = ctx.new_page()
+            target = href if href.startswith("http") else p["url"].rstrip("/") + "/" + href.lstrip("/")
+            pg.goto(target, timeout=60000)
+            pg.wait_for_timeout(2000)
+            low_url = (pg.url or "").lower()
+            body = (pg.content() or "").lower()
+            if "errorpage" in low_url or "system administrator" in body:
+                tg_send_text(chat_id, "पोर्टल ने त्रुटि वाला पेज दिखाया। यह पोर्टल की गड़बड़ी है, मैं दोबारा कोशिश नहीं करूँगा।")
+                return
+            if _has_captcha(pg):
+                tg_send_text(chat_id, "इस पेज पर कैप्चा है। यह मैं नहीं भर सकता - यह कदम आपको अपने फ़ोन से करना होगा।")
+                return
+            filled = []
+            unmatched = []
+            for el in pg.query_selector_all("input, select, textarea"):
+                try:
+                    t = (el.get_attribute("type") or "").lower()
+                    if t in ("hidden", "submit", "button", "checkbox", "radio", "file", "password", "image", "reset"):
+                        continue
+                    if not el.is_visible():
+                        continue
+                    lab = _label_for(pg, el)
+                    hay = " ".join([lab or "", el.get_attribute("name") or "", el.get_attribute("id") or "",
+                                    el.get_attribute("placeholder") or ""]).lower()
+                    val = _match_value(hay)
+                    if not val:
+                        if lab and len(unmatched) < 12:
+                            unmatched.append(lab[:60])
+                        continue
+                    tag = el.evaluate("e => e.tagName.toLowerCase()")
+                    if tag == "select":
+                        try:
+                            el.select_option(label=val)
+                        except Exception:
+                            continue
+                    else:
+                        el.fill(val)
+                    filled.append((lab or hay[:40], _mask(val)))
+                except Exception:
+                    continue
+            st["filled"] = filled
+            st["await_yes"] = bool(filled)
+            st["fill_url"] = pg.url
+            _portal_save(chat_id, st)
+            ctx.storage_state(path=auth)
+            if not filled:
+                tg_send_text(chat_id, "इस पेज पर मुझे अपनी जानकारी वाले खाने नहीं मिले। यह पेज शायद पहला कदम नहीं है।")
+                return
+            lines = ["%s - भरे गए खाने:" % title]
+            for lab, val in filled:
+                lines.append("%s - %s" % (lab, val))
+            if unmatched:
+                lines.append("")
+                lines.append("जो खाने मैं नहीं भर पाया:")
+                for u in unmatched:
+                    lines.append("- " + u)
+            lines.append("")
+            lines.append("सब ठीक लगे तो /submit भेजिए। नहीं तो कुछ भी नहीं भेजिए, मैं सबमिट नहीं करूँगा।")
+            tg_send_text(chat_id, "\n".join(lines))
+            tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
+            vp = make_voice("फ़ॉर्म के %d खाने भर दिए। जो नहीं भर पाया वह सूची में है। सब ठीक हो तो सबमिट कहिए।" % len(filled))
+            if vp:
+                tg_send_voice(chat_id, vp)
+        except Exception as e:
+            print("portal fill error", repr(e)[:300], flush=True)
+            tg_send_text(chat_id, "यह पेज भरने में दिक्कत आई।")
+        finally:
+            try:
+                b.close()
+            except Exception:
+                pass
+
+
+def portal_submit(chat_id):
+    st = _portal_load(chat_id)
+    key = st.get("portal")
+    if not key or not st.get("await_yes"):
+        tg_send_text(chat_id, "सबमिट करने के लिए पहले कोई फ़ॉर्म भरा होना चाहिए और आपका हाँ चाहिए।")
+        return
+    p = PORTALS[key]
+    auth = os.path.join(_portal_dir(chat_id), "auth.json")
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pw:
+        b = _launch_browser(pw)
+        try:
+            ctx = b.new_context(storage_state=auth if os.path.exists(auth) else None)
+            pg = ctx.new_page()
+            pg.goto(st.get("fill_url") or p["url"], timeout=60000)
+            btn = pg.query_selector("input[type=submit], button[type=submit]")
+            if not btn:
+                tg_send_text(chat_id, "सबमिट का बटन नहीं मिला। कुछ भी सबमिट नहीं हुआ।")
+                return
+            btn.click()
+            pg.wait_for_timeout(4000)
+            low_url = (pg.url or "").lower()
+            body = (pg.content() or "").lower()
+            if "errorpage" in low_url or "system administrator" in body:
+                tg_send_text(chat_id, "पोर्टल ने सबमिट पर त्रुटि दिखाई। आवेदन जमा नहीं हुआ लगता है।")
+                return
+            shot = os.path.join(_portal_dir(chat_id), "after_submit.png")
+            try:
+                pg.screenshot(path=shot, full_page=True)
+            except Exception:
+                shot = None
+            st["await_yes"] = False
+            _portal_save(chat_id, st)
+            tg_send_text(chat_id, "सबमिट कर दिया। जो पेज आया उसका स्क्रीनशॉट भेज रहा हूँ - जाँच लीजिए।")
+            if shot and os.path.exists(shot):
+                try:
+                    with open(shot, "rb") as f:
+                        tg_call("sendPhoto", {"chat_id": chat_id, "caption": "सबमिट के बाद का पेज"},
+                                files={"photo": ("after_submit.png", f, "image/png")}, timeout=180)
+                except Exception:
+                    pass
+        except Exception as e:
+            print("portal submit error", repr(e)[:300], flush=True)
+            tg_send_text(chat_id, "सबमिट करते समय दिक्कत आई। कुछ भी जमा हुआ हो तो पोर्टल पर जाँच लीजिए।")
+        finally:
+            try:
+                b.close()
+            except Exception:
+                pass
+
+
+def portal_logout(chat_id):
+    for f in ("auth.json", "state.json"):
+        try:
+            os.remove(os.path.join(_portal_dir(chat_id), f))
+        except Exception:
+            pass
+    tg_send_text(chat_id, "पोर्टल का सेशन मिटा दिया।")
+
+
 def tg_handle(update):
     try:
         msg = update.get("message") or update.get("edited_message")
@@ -1278,6 +1686,39 @@ def tg_handle(update):
             low = "/jobs"
         if text == "नोट्स":
             tg_send_text(chat_id, "किस विषय के नोट्स चाहिए? ऐसे लिखिए: /notes भारतीय संविधान")
+            return
+        if low.startswith("/login") or low.startswith("/otp") or low.startswith("/pages") or low.startswith("/fill") or low.startswith("/submit") or low.startswith("/logout"):
+            if not PORTAL_LOCK.acquire(blocking=False):
+                tg_send_text(chat_id, "पोर्टल का एक काम पहले से चल रहा है। उसके खत्म होने का इंतज़ार कीजिए।")
+                return
+            try:
+                if low.startswith("/login"):
+                    arg = text.split(maxsplit=1)[1].strip().lower() if len(text.split()) > 1 else "dsssb"
+                    if arg not in PORTALS:
+                        tg_send_text(chat_id, "अभी DSSSB, SSC और RRB का लॉगिन है। ऐसे भेजिए: /login dsssb")
+                        return
+                    tg_send_text(chat_id, "%s खोल रहा हूँ..." % PORTALS[arg]["name"])
+                    portal_login(chat_id, arg)
+                elif low.startswith("/otp"):
+                    code = text.split(maxsplit=1)[1].strip() if len(text.split()) > 1 else ""
+                    if not code:
+                        tg_send_text(chat_id, "OTP ऐसे भेजिए: /otp 123456")
+                        return
+                    portal_otp(chat_id, code)
+                elif low.startswith("/pages"):
+                    portal_pages(chat_id)
+                elif low.startswith("/fill"):
+                    num = text.split(maxsplit=1)[1].strip() if len(text.split()) > 1 else ""
+                    portal_fill(chat_id, num)
+                elif low.startswith("/submit"):
+                    portal_submit(chat_id)
+                else:
+                    portal_logout(chat_id)
+            except Exception as e:
+                print("portal handler error", repr(e)[:300], flush=True)
+                tg_send_text(chat_id, "पोर्टल के काम में दिक्कत आई। थोड़ी देर बाद फिर भेजिए।")
+            finally:
+                PORTAL_LOCK.release()
             return
         if low.startswith("/book") or low.startswith("/pdf") or low.startswith("/continue") or low.startswith("/aage"):
             if low.startswith("/continue") or low.startswith("/aage"):
@@ -1625,6 +2066,35 @@ def tg_selftest(secret):
             except Exception as e:
                 out["heavy_err"] = repr(e)[:400]
         return jsonify(out)
+    if demo == "fields":
+        url = request.args.get("url") or "https://dsssbonline.nic.in/"
+        try:
+            from playwright.sync_api import sync_playwright
+            with sync_playwright() as pw:
+                b = _launch_browser(pw)
+                try:
+                    pg = b.new_page()
+                    pg.goto(url, timeout=60000)
+                    pg.wait_for_timeout(2000)
+                    rows = []
+                    for el in pg.query_selector_all("input, select, textarea, img"):
+                        try:
+                            tag = el.evaluate("e => e.tagName.toLowerCase()")
+                            rows.append({"tag": tag, "type": el.get_attribute("type"),
+                                         "name": el.get_attribute("name"), "id": el.get_attribute("id"),
+                                         "label": _label_for(pg, el)[:60],
+                                         "src": (el.get_attribute("src") or "")[:80] if tag == "img" else None})
+                        except Exception:
+                            continue
+                    return jsonify({"url": pg.url, "title": pg.title(), "captcha": _has_captcha(pg),
+                                    "count": len(rows), "fields": rows[:60]})
+                finally:
+                    try:
+                        b.close()
+                    except Exception:
+                        pass
+        except Exception as e:
+            return jsonify({"error": repr(e)[:300]})
     if demo == "pdf":
         topic = request.args.get("topic") or "भारतीय संविधान"
         pages = int(request.args.get("pages") or 1)

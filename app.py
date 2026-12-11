@@ -477,6 +477,7 @@ WELCOME = """नमस्ते आज़ाद! मैं आपका स्�
 /pages - पोर्टल के लिंक
 /fill 3 - उस लिंक का फ़ॉर्म भरें
 /submit - आपकी हाँ के बाद जमा
+/video विषय 5 - स्लाइड और आवाज़ वाला वीडियो
 /voice - पिछला जवाब आवाज़ में
 /help - सारे निर्देश"""
 
@@ -1639,6 +1640,116 @@ def portal_logout(chat_id):
     tg_send_text(chat_id, "पोर्टल का सेशन मिटा दिया।")
 
 
+# ---------------- slide + narration video ----------------
+VIDEO_DIR = "/tmp/video"
+VIDEO_LOCK = threading.Lock()
+
+VIDEO_PROMPT = """विषय: %s
+YouTube के लिए %d मिनट का हिंदी वीडियो बनाना है। सिर्फ़ JSON दीजिए:
+{"segments":[{"title":"स्लाइड का शीर्षक","bullets":["छोटी बात","छोटी बात","छोटी बात"],"narration":"इस स्लाइड के लिए बोलने वाला पाठ, सरल हिंदी, 35 से 50 शब्द"}]}
+हर स्लाइड लगभग 30 सेकंड की हो। %d स्लाइड दीजिए। भाषा सरल, वाक्य छोटे।"""
+
+
+def _video_dir(chat_id):
+    d = os.path.join(VIDEO_DIR, str(chat_id))
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def slide_png(title, bullets, path):
+    from playwright.sync_api import sync_playwright
+    items = "".join("<li>%s</li>" % _esc(b) for b in bullets[:4])
+    html = ("<html><head><meta charset='utf-8'><style>"
+            "@page{margin:0}body{margin:0;width:1280px;height:720px;box-sizing:border-box;padding:56px 72px;"
+            "font-family:'Lohit Devanagari','Noto Sans Devanagari',sans-serif;background:#ffffff;color:#000000}"
+            "h1{font-size:60px;line-height:1.2;margin:0 0 32px 0;border-bottom:8px solid #000;padding-bottom:16px}"
+            "ul{margin:0;padding-left:44px}li{font-size:40px;line-height:1.45;margin-bottom:20px}"
+            "</style></head><body><h1>%s</h1><ul>%s</ul></body></html>" % (_esc(title), items))
+    with sync_playwright() as p:
+        b = _launch_browser(p)
+        try:
+            pg = b.new_page(viewport={"width": 1280, "height": 720})
+            pg.set_content(html, wait_until="load")
+            pg.screenshot(path=path, clip={"x": 0, "y": 0, "width": 1280, "height": 720})
+        finally:
+            try:
+                b.close()
+            except Exception:
+                pass
+    return path
+
+
+def build_video(chat_id, topic, minutes, out_name="video.mp4"):
+    d = _video_dir(chat_id)
+    seg_count = max(2, int(minutes * 2))
+    data = json_gemini(VIDEO_PROMPT % (topic, minutes, seg_count))
+    segs = (data.get("segments") or [])[:seg_count]
+    if not segs:
+        return None, 0, 0, "स्लाइड नहीं बन पाईं।"
+    img_lines = []
+    aud_lines = []
+    made = 0
+    for i, seg in enumerate(segs):
+        title = str(seg.get("title") or "बिंदु %d" % (i + 1))
+        bullets = [str(b) for b in (seg.get("bullets") or [])][:4]
+        narr = str(seg.get("narration") or title)
+        png = os.path.join(d, "s%03d.png" % i)
+        try:
+            slide_png(title, bullets, png)
+        except Exception as e:
+            print("slide error", repr(e)[:200], flush=True)
+            continue
+        wav = gemini_tts_wav(narr)
+        if not wav:
+            wav = gtts_mp3(narr)
+        if not wav:
+            continue
+        try:
+            dur = 10.0
+            if wav.endswith(".wav"):
+                with wave.open(wav, "rb") as w:
+                    dur = w.getnframes() / float(w.getframerate())
+            else:
+                dur = max(6.0, len(narr) / 12.0)
+        except Exception:
+            dur = 10.0
+        img_lines.append("file '%s'" % png)
+        img_lines.append("duration %.2f" % (dur + 0.6))
+        aud_lines.append("file '%s'" % wav)
+        made += 1
+        if made % 2 == 0:
+            tg_send_text(chat_id, "स्लाइड %d/%d तैयार।" % (made, len(segs)))
+    if made < 2:
+        return None, 0, 0, "स्लाइड नहीं बन पाईं।"
+    img_lines.append("file '%s'" % os.path.join(d, "s%03d.png" % (made - 1)))
+    with open(os.path.join(d, "imgs.txt"), "w") as f:
+        f.write("\n".join(img_lines) + "\n")
+    with open(os.path.join(d, "auds.txt"), "w") as f:
+        f.write("\n".join(aud_lines) + "\n")
+    out = os.path.join(d, out_name)
+    cmd = [_ffmpeg(), "-y", "-f", "concat", "-safe", "0", "-i", os.path.join(d, "imgs.txt"),
+           "-f", "concat", "-safe", "0", "-i", os.path.join(d, "auds.txt"),
+           "-r", "4", "-pix_fmt", "yuv420p", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "30",
+           "-threads", "1", "-c:a", "aac", "-b:a", "64k", "-ar", "44100", "-ac", "1", "-shortest", out]
+    t0 = time.time()
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=5400)
+    secs = round(time.time() - t0, 1)
+    if p.returncode != 0:
+        print("video ffmpeg fail", p.stderr[-400:], flush=True)
+        return None, 0, secs, "वीडियो बनाने में गड़बड़ी आई।"
+    size = os.path.getsize(out) if os.path.exists(out) else 0
+    return out, size, secs, ""
+
+
+def tg_send_video(chat_id, path, caption):
+    try:
+        with open(path, "rb") as f:
+            tg_call("sendVideo", {"chat_id": chat_id, "caption": caption, "supports_streaming": True},
+                    files={"video": (os.path.basename(path), f, "video/mp4")}, timeout=600)
+    except Exception as e:
+        print("send video error", repr(e)[:200], flush=True)
+
+
 def tg_handle(update):
     try:
         msg = update.get("message") or update.get("edited_message")
@@ -1687,6 +1798,37 @@ def tg_handle(update):
             low = "/jobs"
         if text == "नोट्स":
             tg_send_text(chat_id, "किस विषय के नोट्स चाहिए? ऐसे लिखिए: /notes भारतीय संविधान")
+            return
+        if low.startswith("/video"):
+            parts = text.split(maxsplit=2)
+            if len(parts) < 2:
+                tg_send_text(chat_id, "किस विषय पर वीडियो बनाना है? ऐसे लिखिए: /video भारतीय संविधान 5")
+                return
+            topic = parts[1].strip()
+            minutes = 2
+            if len(parts) > 2 and parts[2].strip().isdigit():
+                minutes = max(1, min(int(parts[2].strip()), 30))
+            if not VIDEO_LOCK.acquire(blocking=False):
+                tg_send_text(chat_id, "एक वीडियो पहले से बन रहा है। उसके खत्म होने का इंतज़ार कीजिए।")
+                return
+            try:
+                tg_send_text(chat_id, "%s पर लगभग %d मिनट का वीडियो बना रहा हूँ। स्लाइड और आवाज़ बनते-बनते बताता रहूँगा। इस दौरान बॉट थोड़ा धीमा रहेगा।" % (topic, minutes))
+                out, size, secs, err = build_video(chat_id, topic, minutes)
+                if not out:
+                    tg_send_text(chat_id, err or "वीडियो नहीं बन पाया।")
+                    return
+                mb = round(size / 1048576.0, 1)
+                body = "वीडियो तैयार - %s, लगभग %d मिनट, %s MB, बनाने में %d सेकंड।" % (topic, minutes, mb, secs)
+                tg_send_text(chat_id, body)
+                if size > 45 * 1048576:
+                    tg_send_text(chat_id, "फ़ाइल बड़ी है, इसलिए भेज नहीं पा रहा। छोटा वीडियो माँगिए।")
+                else:
+                    tg_send_video(chat_id, out, topic)
+            except Exception as e:
+                print("video handler error", repr(e)[:300], flush=True)
+                tg_send_text(chat_id, "वीडियो बनाने में दिक्कत आई।")
+            finally:
+                VIDEO_LOCK.release()
             return
         if low.startswith("/login") or low.startswith("/otp") or low.startswith("/pages") or low.startswith("/fill") or low.startswith("/submit") or low.startswith("/logout"):
             if not PORTAL_LOCK.acquire(blocking=False):
@@ -2067,6 +2209,22 @@ def tg_selftest(secret):
             except Exception as e:
                 out["heavy_err"] = repr(e)[:400]
         return jsonify(out)
+    if demo == "video":
+        mins = float(request.args.get("min") or 2)
+        topic = request.args.get("topic") or "भारतीय संविधान"
+        t0 = time.time()
+        try:
+            out, size, secs, err = build_video(0, topic, mins, out_name="demo.mp4")
+            return jsonify({"ok": bool(out), "err": err, "encode_seconds": secs,
+                            "total_seconds": round(time.time() - t0, 1), "bytes": size,
+                            "mb": round(size / 1048576.0, 2)})
+        except Exception as e:
+            return jsonify({"error": repr(e)[:400]})
+    if demo == "videofile":
+        p = os.path.join(_video_dir(0), "demo.mp4")
+        if os.path.exists(p):
+            return send_file(p, mimetype="video/mp4", as_attachment=False, download_name="demo.mp4")
+        return jsonify({"error": "no video yet"}), 404
     if demo == "fields":
         url = request.args.get("url") or "https://dsssbonline.nic.in/"
         try:

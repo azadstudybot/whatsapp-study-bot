@@ -519,6 +519,10 @@ _diag = {}
 
 
 def _ffmpeg():
+    import shutil
+    p = shutil.which("ffmpeg")
+    if p:
+        return p
     import imageio_ffmpeg
     return imageio_ffmpeg.get_ffmpeg_exe()
 

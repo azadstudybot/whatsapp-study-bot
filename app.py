@@ -1679,6 +1679,16 @@ def slide_png(title, bullets, path):
     return path
 
 
+def video_mb_per_min():
+    p = os.path.join(_video_dir(0), "demo.mp4")
+    try:
+        if os.path.exists(p) and os.path.getsize(p) > 10000:
+            return os.path.getsize(p) / 1048576.0 / 2.0
+    except Exception:
+        pass
+    return 2.0
+
+
 def build_video(chat_id, topic, minutes, out_name="video.mp4"):
     d = _video_dir(chat_id)
     seg_count = max(2, int(minutes * 2))
@@ -1808,6 +1818,14 @@ def tg_handle(update):
             minutes = 2
             if len(parts) > 2 and parts[2].strip().isdigit():
                 minutes = max(1, min(int(parts[2].strip()), 30))
+            rate = video_mb_per_min()
+            est = rate * minutes
+            if est > 40:
+                fit = max(1, int(40 / rate))
+                tg_send_text(chat_id, ("%d मिनट का वीडियो लगभग %d MB का बनेगा, और Telegram में %d MB से बड़ी फ़ाइल नहीं भेजी जा सकती। "
+                                       "इसलिए इतना बड़ा वीडियो बनाकर भेज नहीं पाऊँगा। "
+                                       "अभी %d मिनट तक का बना सकता हूँ - /video %s %d भेजिए।") % (minutes, int(est), 45, fit, topic, fit))
+                return
             if not VIDEO_LOCK.acquire(blocking=False):
                 tg_send_text(chat_id, "एक वीडियो पहले से बन रहा है। उसके खत्म होने का इंतज़ार कीजिए।")
                 return

@@ -1071,6 +1071,15 @@ def _esc(t):
     return (t or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
+def clean_book_text(t):
+    t = re.sub(r"\[DOCX:[^\]]*\]", " ", t or "")
+    t = re.sub(r"[*#`_]+", " ", t)
+    lines = [l.rstrip() for l in t.splitlines()]
+    while lines and (not lines[-1].strip() or lines[-1].strip().endswith("?")):
+        lines.pop()
+    return "\n".join(lines).strip()
+
+
 def text_to_pdf(title, body_text, path):
     from playwright.sync_api import sync_playwright
     paras = []
@@ -1167,10 +1176,11 @@ def book_run(chat_id, st):
         if not part or len(part.strip()) < 200:
             failed = True
             break
+        part = clean_book_text(part)
         chunk_no += 1
         with open(os.path.join(d, "chunk_%03d.txt" % chunk_no), "w", encoding="utf-8") as f:
-            f.write(part.strip() + "\n\n")
-        section_text.append(part.strip())
+            f.write(part + "\n\n")
+        section_text.append(part)
         done += BOOK_PAGES_PER_CHUNK
         run_pages += BOOK_PAGES_PER_CHUNK
         st.update({"done": done, "chunk_no": chunk_no, "section": section})
@@ -1395,7 +1405,7 @@ def tg_handle(update):
             if topic.lower().startswith("pdf "):
                 topic = topic[4:].strip()
                 try:
-                    body_txt = ask_gemini("विषय: %s\nइस विषय पर दस पेज के बराबर साफ़ नोट्स हिंदी में लिखिए। शीर्षक और उपशीर्षक दे सकते हैं, तारे या हैश नहीं।" % topic, system=TG_SYSTEM)
+                    body_txt = clean_book_text(ask_gemini("विषय: %s\nइस विषय पर दस पेज के बराबर साफ़ नोट्स हिंदी में लिखिए। शीर्षक और उपशीर्षक दे सकते हैं, तारे या हैश नहीं, कोई बातचीत नहीं।" % topic, system=TG_SYSTEM))
                     p = os.path.join(_book_dir(chat_id), "notes.pdf")
                     text_to_pdf(topic, body_txt, p)
                     tg_send_pdf(chat_id, p, topic + " - नोट्स (PDF)")
@@ -1622,7 +1632,7 @@ def tg_selftest(secret):
             parts = []
             for i in range(pages):
                 parts.append(ask_gemini("विषय: %s\nभाग %d। इस भाग की सामग्री सरल हिंदी में लिखिए, लगभग 250 शब्द। शीर्षक दे सकते हैं, तारे नहीं।" % (topic, i + 1), system=TG_SYSTEM))
-            body_txt = "\n\n".join(parts)
+            body_txt = clean_book_text("\n\n".join(parts))
             p = os.path.join(_book_dir(0), "demo.pdf")
             text_to_pdf(topic, body_txt, p)
             return jsonify({"pages": pdf_pages(p), "bytes": os.path.getsize(p), "chars": len(body_txt),

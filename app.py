@@ -1679,6 +1679,9 @@ def slide_png(title, bullets, path):
     return path
 
 
+VIDEO_JOB = {}
+
+
 def video_mb_per_min():
     p = os.path.join(_video_dir(0), "demo.mp4")
     try:
@@ -2227,6 +2230,25 @@ def tg_selftest(secret):
             except Exception as e:
                 out["heavy_err"] = repr(e)[:400]
         return jsonify(out)
+    if demo == "videostart":
+        mins = float(request.args.get("min") or 2)
+        topic = request.args.get("topic") or "भारतीय संविधान"
+
+        def _run():
+            VIDEO_JOB.clear()
+            VIDEO_JOB["state"] = "running"
+            t0 = time.time()
+            try:
+                out, size, secs, err = build_video(0, topic, mins, out_name="demo.mp4")
+                VIDEO_JOB.update({"state": "done", "ok": bool(out), "err": err, "encode_seconds": secs,
+                                  "total_seconds": round(time.time() - t0, 1), "bytes": size,
+                                  "mb": round(size / 1048576.0, 2)})
+            except Exception as e:
+                VIDEO_JOB.update({"state": "error", "err": repr(e)[:300]})
+        threading.Thread(target=_run, daemon=True).start()
+        return jsonify({"started": True, "min": mins})
+    if demo == "videostatus":
+        return jsonify(VIDEO_JOB)
     if demo == "video":
         mins = float(request.args.get("min") or 2)
         topic = request.args.get("topic") or "भारतीय संविधान"

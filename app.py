@@ -828,21 +828,45 @@ def parse_reminder(text):
     return {"when": ts, "text": what}
 
 
-def jobs_answer():
-    url = ("https://generativelanguage.googleapis.com/v1beta/models/" + _model_ok["name"] +
-           ":generateContent?key=" + GEMINI_KEY)
-    body = {"contents": [{"parts": [{"text": JOBS_PROMPT % ist_now()}]}],
-            "tools": [{"google_search": {}}]}
+JOBS_SOURCES = ("https://www.freejobalert.com/", "https://www.sarkariresult.com/")
+
+JOBS_SUM = """आज %s है। नीचे एक सरकारी नौकरी वाली वेबसाइट का पाठ है (स्रोत: %s)।
+इसमें से ऐसी भर्तियाँ चुनिए जो 10वीं या 12वीं पास के लिए हों, और जिनमें दिव्यांगजन (PwBD) के पद हों या आम भर्ती हों।
+हर भर्ती के लिए दो या तीन छोटी पंक्तियाँ: नाम और विभाग, योग्यता, अंतिम तिथि।
+ज़्यादा से ज़्यादा 5 भर्तियाँ। जो पक्का न हो उसे छोड़ दीजिए। सरल हिंदी, कोई तारा या हैश नहीं।
+अंत में एक छोटी पंक्ति: आवेदन और पूरी जानकारी के लिए स्रोत साइट देखिए।
+
+पाठ:
+%s"""
+
+
+def _page_text(url, limit=9000):
     try:
-        r = requests.post(url, json=body, timeout=120)
-        if r.status_code == 200:
-            cand = (r.json().get("candidates") or [{}])[0]
-            txt = "".join(p.get("text", "") for p in (cand.get("content", {}).get("parts") or []))
-            if txt.strip():
-                return txt.strip()
-        print("jobs grounded failed", r.status_code, r.text[:200], flush=True)
+        r = requests.get(url, timeout=25, headers={"User-Agent": "Mozilla/5.0 (Linux; Android 12)"})
+        if not r.ok:
+            return ""
+        h = r.text
+        h = re.sub(r"<script.*?</script>|<style.*?</style>", " ", h, flags=re.S | re.I)
+        h = re.sub(r"<[^>]+>", " ", h)
+        h = re.sub(r"&#?\w+;", " ", h)
+        h = re.sub(r"\s+", " ", h)
+        return h[:limit]
     except Exception as e:
-        print("jobs error", repr(e)[:200], flush=True)
+        print("page fetch error", url, repr(e)[:150], flush=True)
+        return ""
+
+
+def jobs_answer():
+    for url in JOBS_SOURCES:
+        txt = _page_text(url)
+        if len(txt) > 1500:
+            try:
+                ans = ask_gemini(JOBS_SUM % (ist_now(), url, txt), system=TG_SYSTEM)
+            except Exception as e:
+                print("jobs summarize error", repr(e)[:200], flush=True)
+                ans = ""
+            if ans and ans.strip():
+                return ans.strip() + "\n\nस्रोत: " + url
     return ""
 
 

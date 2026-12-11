@@ -1,4 +1,5 @@
 import base64
+import datetime
 import hmac
 import json
 import os
@@ -22,7 +23,7 @@ from docx.shared import Pt
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 19 * 1024 * 1024
 
-MODEL = os.environ.get("GEMINI_MODEL", "gemini-flash-latest")
+MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash")
 MODEL_CANDIDATES = [MODEL, "gemini-3.5-flash", "gemini-2.5-flash"]
 _model_ok = {"name": MODEL}
 client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
@@ -476,7 +477,10 @@ HELP = """कैसे इस्तेमाल करें:
 5. Word फ़ाइल चाहिए तो लिखिए - "इसका Word फ़ाइल बनाओ"।
 6. /quiz - 5 सवालों का अभ्यास। /ans 1 3 2 4 1 से जवाब जाँचिए।
 7. /notes विषय - उस विषय के नोट्स Word फ़ाइल में।
-8. "फ़ॉर्म सहायक" दबाइए या /form लिखिए - किसी भी फ़ॉर्म के लिए आपकी पूरी जानकारी एक-एक लाइन में मिलेगी।
+8. /jobs - दिव्यांगजन के लिए ताज़ा सरकारी भर्तियाँ, आधिकारिक लिंक के साथ।
+9. /script विषय - YouTube एपिसोड की स्क्रिप्ट।
+10. "कल सुबह 8 बजे याद दिलाना" कहिए - उस समय बॉट याद दिलाएगा। /reminders से सूची।
+11. "फ़ॉर्म सहायक" दबाइए या /form लिखिए - किसी भी फ़ॉर्म के लिए आपकी पूरी जानकारी एक-एक लाइन में मिलेगी।
    असली फ़ॉर्म भरना - किसी पोर्टल में लॉगिन करके भरना - अभी नहीं है। वह आगे आएगा।
 
 सीधे कमांड:
@@ -487,10 +491,13 @@ HELP = """कैसे इस्तेमाल करें:
 /form - फ़ॉर्म के लिए आपकी जानकारी
 /quiz - अभ्यास के 5 सवाल
 /ans - क्विज़ के जवाब जाँचें
-/notes विषय - नोट्स की Word फ़ाइल"""
+/notes विषय - नोट्स की Word फ़ाइल
+/jobs - ताज़ा सरकारी भर्तियाँ
+/script विषय - YouTube स्क्रिप्ट
+/reminders - सेट किए याद दिलाना"""
 
 MAIN_KEYBOARD = {
-    "keyboard": [["क्विज़", "नोट्स"], ["फ़ॉर्म सहायक"], ["आवाज़ में सुनो"], ["नई बातचीत", "मदद"]],
+    "keyboard": [["क्विज़", "नोट्स"], ["नौकरी", "फ़ॉर्म सहायक"], ["आवाज़ में सुनो"], ["नई बातचीत", "मदद"]],
     "resize_keyboard": True,
     "is_persistent": True,
 }
@@ -724,6 +731,121 @@ def grade_text(items, picks):
     return head + "\n" + "\n".join(out)
 
 
+
+# ---------------- reminders ----------------
+REM_FILE = "/tmp/reminders.json"
+_reminders = []
+_rem_lock = threading.Lock()
+
+REM_PROMPT = """अभी का समय: %s (भारत, Asia/Kolkata)।
+उपयोगकर्ता का संदेश: "%s"
+
+अगर संदेश में किसी काम के लिए याद दिलाने का अनुरोध है, तो याद दिलाने का सही समय निकालिए और सिर्फ़ JSON दीजिए:
+{"when":"YYYY-MM-DDTHH:MM:SS+05:30","text":"क्या याद दिलाना है, छोटा वाक्य"}
+अगर समय साफ़ नहीं है या याद दिलाने का अनुरोध नहीं है, तो यह दीजिए: {"when":"","text":""}"""
+
+JOBS_PROMPT = """आज %s है।
+10वीं या 12वीं पास के लिए भारत में सरकारी नौकरी की ताज़ा भर्तियाँ खोजिए, खासकर दिव्यांगजन (दृष्टिबाधित) के लिए आरक्षित पद।
+हर भर्ती के लिए सिर्फ़ ये पंक्तियाँ: विभाग, पद, योग्यता, अंतिम तिथि, आधिकारिक लिंक।
+पक्की पुष्टि न हो तो उस भर्ती को छोड़ दीजिए। ज़्यादा से ज़्यादा 5 भर्तियाँ। सरल हिंदी, छोटी पंक्तियाँ, कोई तारा नहीं।"""
+
+SCRIPT_PROMPT = """YouTube चैनल के लिए सामान्य ज्ञान (GA) सीरीज़ का एक एपिसोड लिखिए।
+विषय: %s
+ढाँचा: पहली पंक्ति में सिर्फ़ [DOCX: स्क्रिप्ट शीर्षक] लिखें, फिर नीचे:
+1. हुक - पहले 15 सेकंड
+2. मुख्य बातें - 5 से 7 छोटे बिंदु, हर बिंदु दो वाक्य
+3. सवाल-जवाब वाला अंत - दर्शकों से एक सवाल
+4. अगले एपिसोड का संकेत
+भाषा सरल हिंदी, बोलने लायक, छोटे वाक्य। कोई तारा या हैश नहीं।"""
+
+
+def _rem_load():
+    global _reminders
+    try:
+        with open(REM_FILE) as f:
+            data = json.load(f)
+        if isinstance(data, list):
+            _reminders = [r for r in data if isinstance(r, dict) and r.get("when")]
+    except Exception:
+        _reminders = []
+
+
+def _rem_save():
+    try:
+        with open(REM_FILE, "w") as f:
+            json.dump(_reminders, f, ensure_ascii=False)
+    except Exception as e:
+        print("rem save error", repr(e)[:150], flush=True)
+
+
+def _rem_loop():
+    while True:
+        time.sleep(15)
+        try:
+            now = time.time()
+            due = []
+            with _rem_lock:
+                for r in list(_reminders):
+                    if float(r.get("when", 0)) <= now:
+                        due.append(r)
+                        _reminders.remove(r)
+                if due:
+                    _rem_save()
+            for r in due:
+                chat_id = r.get("chat_id")
+                if not chat_id:
+                    continue
+                msg = "याद दिलाना: " + str(r.get("text", ""))
+                tg_send_text(chat_id, msg)
+                tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
+                vp = make_voice(msg)
+                if vp:
+                    tg_send_voice(chat_id, vp)
+        except Exception as e:
+            print("rem loop error", repr(e)[:200], flush=True)
+
+
+def ist_now():
+    return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime())
+
+
+def parse_reminder(text):
+    try:
+        data = json_gemini(REM_PROMPT % (ist_now(), text))
+    except Exception as e:
+        print("rem parse error", repr(e)[:200], flush=True)
+        return None
+    when = (data.get("when") or "").strip()
+    what = (data.get("text") or "").strip()
+    if not when or not what:
+        return None
+    try:
+        ts = datetime.datetime.fromisoformat(when).timestamp()
+    except Exception:
+        return None
+    if ts <= time.time() + 30:
+        return None
+    return {"when": ts, "text": what}
+
+
+def jobs_answer():
+    url = ("https://generativelanguage.googleapis.com/v1beta/models/" + _model_ok["name"] +
+           ":generateContent?key=" + GEMINI_KEY)
+    body = {"contents": [{"parts": [{"text": JOBS_PROMPT % ist_now()}]}],
+            "tools": [{"google_search": {}}]}
+    try:
+        r = requests.post(url, json=body, timeout=120)
+        if r.status_code == 200:
+            cand = (r.json().get("candidates") or [{}])[0]
+            txt = "".join(p.get("text", "") for p in (cand.get("content", {}).get("parts") or []))
+            if txt.strip():
+                return txt.strip()
+        print("jobs grounded failed", r.status_code, r.text[:200], flush=True)
+    except Exception as e:
+        print("jobs error", repr(e)[:200], flush=True)
+    return ""
+
+
 def tg_handle(update):
     try:
         msg = update.get("message") or update.get("edited_message")
@@ -761,8 +883,47 @@ def tg_handle(update):
         if text in ("क्विज़", "क्विज") and not low.startswith("/"):
             text = "/quiz"
             low = "/quiz"
+        if text in ("नौकरी", "नौकरियाँ"):
+            text = "/jobs"
+            low = "/jobs"
         if text == "नोट्स":
             tg_send_text(chat_id, "किस विषय के नोट्स चाहिए? ऐसे लिखिए: /notes भारतीय संविधान")
+            return
+        if low.startswith("/jobs"):
+            tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
+            body = jobs_answer()
+            if not body:
+                body = "अभी ताज़ा सूची नहीं ला पाया। थोड़ी देर बाद /jobs फिर भेजिए।"
+            tg_send_text(chat_id, body)
+            tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
+            vp = make_voice(body)
+            if vp:
+                tg_send_voice(chat_id, vp)
+            return
+        if low.startswith("/script"):
+            parts = text.split(maxsplit=1)
+            topic = parts[1].strip() if len(parts) > 1 else ""
+            if not topic:
+                tg_send_text(chat_id, "किस विषय पर स्क्रिप्ट चाहिए? ऐसे लिखिए: /script भारतीय संविधान")
+                return
+            tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
+            raw = ask_gemini(SCRIPT_PROMPT % topic, system=TG_SYSTEM)
+            reply, fid, filename = make_reply(raw)
+            short = (reply or "स्क्रिप्ट तैयार है।")[:250]
+            tg_send_text(chat_id, short)
+            if fid:
+                tg_send_document(chat_id, _files[fid][0], filename)
+            return
+        if low.startswith("/reminders") or low.startswith("/remlist"):
+            with _rem_lock:
+                mine = [r for r in _reminders if r.get("chat_id") == chat_id]
+            if not mine:
+                tg_send_text(chat_id, "कोई याद दिलाना सेट नहीं है। ऐसे कहिए: कल सुबह 8 बजे याद दिलाना")
+                return
+            lines = ["आने वाले याद दिलाना:"]
+            for r in sorted(mine, key=lambda x: x["when"]):
+                lines.append(time.strftime("%d-%m %H:%M", time.localtime(float(r["when"]))) + " - " + r["text"])
+            tg_send_text(chat_id, "\n".join(lines))
             return
         if low.startswith("/quiz"):
             topic = text.split(maxsplit=1)[1].strip() if len(text.split()) > 1 else "सामान्य ज्ञान, गणित, तर्क और अंग्रेज़ी में से कोई एक"
@@ -831,6 +992,25 @@ def tg_handle(update):
                 tg_send_voice(chat_id, path)
             else:
                 tg_send_text(chat_id, "माफ़ कीजिए, आवाज़ नहीं बन पाई। फिर से कोशिश कीजिए।")
+            return
+
+        if ("याद दिला" in text or "याद रख" in text or "remind" in low) and len(text) > 6:
+            tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
+            rem = parse_reminder(text)
+            if rem:
+                rem["chat_id"] = chat_id
+                with _rem_lock:
+                    _reminders.append(rem)
+                    _rem_save()
+                when_txt = time.strftime("%d-%m-%Y %H:%M", time.localtime(rem["when"]))
+                body = "ठीक है, " + when_txt + " पर याद दिला दूँगा: " + rem["text"]
+                tg_send_text(chat_id, body)
+                tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
+                vp = make_voice(body)
+                if vp:
+                    tg_send_voice(chat_id, vp)
+            else:
+                tg_send_text(chat_id, "समय साफ़ नहीं समझ आया। ऐसे कहिए: कल सुबह 8 बजे याद दिलाना पढ़ने के लिए")
             return
 
         media = None
@@ -925,6 +1105,23 @@ def tg_selftest(secret):
         abort(404)
     if request.args.get("form"):
         return jsonify({"form_text": FORM_TEXT})
+    demo = request.args.get("demo")
+    if demo == "quiz":
+        d = json_gemini(QUIZ_PROMPT % "सामान्य ज्ञान")
+        items = d.get("questions") or []
+        return jsonify({"n": len(items), "text": quiz_text(items)})
+    if demo == "notes":
+        raw = ask_gemini(NOTES_PROMPT % "भारतीय संविधान", system=TG_SYSTEM)
+        reply, fid, filename = make_reply(raw)
+        return jsonify({"ok": bool(fid), "file": filename, "reply": (reply or "")[:300]})
+    if demo == "jobs":
+        return jsonify({"text": (jobs_answer() or "")[:900]})
+    if demo == "script":
+        raw = ask_gemini(SCRIPT_PROMPT % "भारतीय संविधान", system=TG_SYSTEM)
+        reply, fid, filename = make_reply(raw)
+        return jsonify({"ok": bool(fid), "file": filename, "reply": (reply or "")[:300]})
+    if demo == "remind":
+        return jsonify({"parsed": parse_reminder("कल सुबह 8 बजे याद दिलाना पढ़ने के लिए")})
     t0 = time.time()
     _diag.clear()
     p = make_voice("यह जाँच है। भारत की राजधानी नई दिल्ली है।")
@@ -953,6 +1150,10 @@ def tg_status(secret):
         "form": bool(FORM_TEXT),
         "version": "tg-1",
     })
+
+
+_rem_load()
+threading.Thread(target=_rem_loop, daemon=True).start()
 
 
 if __name__ == "__main__":

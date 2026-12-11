@@ -1251,6 +1251,11 @@ def tg_selftest(secret):
                     pg.goto("https://www.freejobalert.com/", timeout=60000)
                     out["heavy_title"] = pg.title()
                     out["heavy_len"] = len(pg.inner_text("body") or "")
+                    try:
+                        with open("/sys/fs/cgroup/memory.current") as f:
+                            out["mem_while_open_mb"] = round(int(f.read().strip()) / 1048576, 1)
+                    except Exception:
+                        pass
                     b.close()
                 out["heavy_seconds"] = round(time.time() - t0, 1)
             except Exception as e:

@@ -6,3 +6,4 @@ python-docx
 imageio-ffmpeg
 gTTS
 playwright
+pypdf

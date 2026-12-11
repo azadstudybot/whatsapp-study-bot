@@ -469,6 +469,9 @@ WELCOME = """नमस्ते आज़ाद! मैं आपका स्�
 /notes विषय - नोट्स की Word फ़ाइल
 /jobs - ताज़ा सरकारी भर्तियाँ
 /open लिंक - पेज पढ़कर जवाब
+/pdf विषय - छोटा PDF
+/book विषय 100 - बड़ी किताब
+/continue - अधूरी किताब आगे
 /voice - पिछला जवाब आवाज़ में
 /help - सारे निर्देश"""
 
@@ -485,7 +488,8 @@ HELP = """कैसे इस्तेमाल करें:
 9. /script विषय - YouTube एपिसोड की स्क्रिप्ट।
 10. "कल सुबह 8 बजे याद दिलाना" कहिए - उस समय बॉट याद दिलाएगा। /reminders से सूची।
 11. /open लिंक - कोई सार्वजनिक पेज खोलकर उसका जवाब हिंदी में। लॉगिन वाले पेज नहीं खोलता।
-12. /form - किसी भी फ़ॉर्म के लिए आपकी पूरी जानकारी एक-एक लाइन में।
+12. /pdf विषय - छोटा PDF। /book विषय 100 - बड़ी किताब PDF में, भाग-भाग करके। /continue - अधूरी किताब आगे बढ़ाइए।
+13. /form - किसी भी फ़ॉर्म के लिए आपकी पूरी जानकारी एक-एक लाइन में।
     /form dsssb या /form ssc या /form rrb - उस पोर्टल के कदम और हर कदम पर चाहिए दस्तावेज़।
    असली फ़ॉर्म भरना - किसी पोर्टल में लॉगिन करके भरना - अभी नहीं है। वह आगे आएगा।
 
@@ -500,6 +504,9 @@ HELP = """कैसे इस्तेमाल करें:
 /notes विषय - नोट्स की Word फ़ाइल
 /jobs - ताज़ा सरकारी भर्तियाँ
 /open लिंक - पेज पढ़कर जवाब
+/pdf विषय - छोटा PDF
+/book विषय 100 - बड़ी किताब
+/continue - अधूरी किताब आगे
 /script विषय - YouTube स्क्रिप्ट
 /reminders - सेट किए याद दिलाना"""
 
@@ -1018,6 +1025,201 @@ def open_link(chat_id, url, question):
             pass
 
 
+
+# ---------------- long PDF books ----------------
+BOOK_DIR = "/tmp/books"
+BOOK_PAGES_PER_CHUNK = 5
+BOOK_CHUNKS_PER_SECTION = 4          # 20 pages per PDF part
+BOOK_MAX_PAGES_PER_RUN = 60
+BOOK_LOCK = threading.Lock()
+
+BOOK_PROMPT = """आप एक किताब लिख रहे हैं।
+विषय: %s
+यह भाग संख्या %d है (कुल मिलाकर पेज %d से %d तक)।
+पिछले भाग से आगे बढ़िए, बात दोहराइए नहीं।
+सरल हिंदी, छोटे वाक्य, पढ़ने लायक सामग्री। शीर्षक और उपशीर्षक दे सकते हैं, पर तारे, हैश या इमोजी नहीं।
+लगभग %d शब्द लिखिए। भूमिका या बातचीत नहीं, सीधे सामग्री।"""
+
+
+def _book_dir(chat_id):
+    d = os.path.join(BOOK_DIR, str(chat_id))
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def _book_state_path(chat_id):
+    return os.path.join(BOOK_DIR, "%s.json" % chat_id)
+
+
+def _book_state(chat_id):
+    try:
+        with open(_book_state_path(chat_id)) as f:
+            return json.load(f)
+    except Exception:
+        return None
+
+
+def _book_save_state(chat_id, st):
+    try:
+        with open(_book_state_path(chat_id), "w") as f:
+            json.dump(st, f, ensure_ascii=False)
+    except Exception as e:
+        print("book state error", repr(e)[:150], flush=True)
+
+
+def _esc(t):
+    return (t or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def text_to_pdf(title, body_text, path):
+    from playwright.sync_api import sync_playwright
+    paras = []
+    for line in (body_text or "").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        if len(line) < 60 and not line.endswith(("।", ".", "?", ":")):
+            paras.append("<h2>%s</h2>" % _esc(line))
+        else:
+            paras.append("<p>%s</p>" % _esc(line))
+    html = ("<html><head><meta charset='utf-8'><style>"
+            "@page{size:A4;margin:1.8cm}"
+            "body{font-family:'Noto Sans Devanagari','Noto Sans',sans-serif;font-size:15pt;line-height:1.75}"
+            "h1{font-size:21pt;margin-bottom:12pt}h2{font-size:17pt;margin-top:14pt;margin-bottom:6pt}"
+            "p{margin:0 0 8pt 0}</style></head><body><h1>%s</h1>%s</body></html>"
+            % (_esc(title), "".join(paras)))
+    with sync_playwright() as p:
+        b = p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage",
+                                                   "--disable-gpu", "--no-zygote", "--single-process"])
+        try:
+            pg = b.new_page()
+            pg.set_content(html, wait_until="load")
+            pg.pdf(path=path, format="A4", print_background=False)
+        finally:
+            try:
+                b.close()
+            except Exception:
+                pass
+    return path
+
+
+def pdf_pages(path):
+    try:
+        from pypdf import PdfReader
+        return len(PdfReader(path).pages)
+    except Exception as e:
+        print("page count error", repr(e)[:150], flush=True)
+        return 0
+
+
+def tg_send_pdf(chat_id, path, caption):
+    size = os.path.getsize(path) if os.path.exists(path) else 0
+    if size > 45 * 1024 * 1024:
+        try:
+            from pypdf import PdfReader, PdfWriter
+            reader = PdfReader(path)
+            half = len(reader.pages) // 2
+            for i, (a, b) in enumerate(((0, half), (half, len(reader.pages))), 1):
+                w = PdfWriter()
+                for pg in reader.pages[a:b]:
+                    w.add_page(pg)
+                part = path.replace(".pdf", "-%d.pdf" % i)
+                with open(part, "wb") as f:
+                    w.write(f)
+                with open(part, "rb") as f:
+                    tg_call("sendDocument", {"chat_id": chat_id, "caption": caption + " (भाग %d)" % i},
+                            files={"document": (os.path.basename(part), f, "application/pdf")}, timeout=300)
+            return
+        except Exception as e:
+            print("split error", repr(e)[:200], flush=True)
+    try:
+        with open(path, "rb") as f:
+            tg_call("sendDocument", {"chat_id": chat_id, "caption": caption},
+                    files={"document": (os.path.basename(path), f, "application/pdf")}, timeout=300)
+    except Exception as e:
+        print("send pdf error", repr(e)[:200], flush=True)
+
+
+def book_run(chat_id, st):
+    topic = st["topic"]
+    target = int(st.get("target") or 20)
+    done = int(st.get("done") or 0)
+    section = int(st.get("section") or 1)
+    chunk_no = int(st.get("chunk_no") or 0)
+    d = _book_dir(chat_id)
+    started = time.time()
+    run_pages = 0
+    section_text = []
+    try:
+        with open(os.path.join(d, "section_%02d.txt" % section), encoding="utf-8") as f:
+            section_text.append(f.read())
+    except Exception:
+        pass
+    failed = False
+    while done < target and run_pages < BOOK_MAX_PAGES_PER_RUN:
+        try:
+            part = ask_gemini(BOOK_PROMPT % (topic, chunk_no + 1, done + 1, done + BOOK_PAGES_PER_CHUNK,
+                                             BOOK_PAGES_PER_CHUNK * 260), system=TG_SYSTEM)
+        except Exception as e:
+            print("book chunk error", repr(e)[:250], flush=True)
+            failed = True
+            break
+        if not part or len(part.strip()) < 200:
+            failed = True
+            break
+        chunk_no += 1
+        with open(os.path.join(d, "chunk_%03d.txt" % chunk_no), "w", encoding="utf-8") as f:
+            f.write(part.strip() + "\n\n")
+        section_text.append(part.strip())
+        done += BOOK_PAGES_PER_CHUNK
+        run_pages += BOOK_PAGES_PER_CHUNK
+        st.update({"done": done, "chunk_no": chunk_no, "section": section})
+        _book_save_state(chat_id, st)
+        if chunk_no % 2 == 0:
+            tg_send_text(chat_id, "भाग %d बन रहा है - अब तक लगभग %d पेज तैयार।" % (section, done))
+        if chunk_no % BOOK_CHUNKS_PER_SECTION == 0 and done < target:
+            try:
+                pdf = os.path.join(d, "part_%02d.pdf" % section)
+                text_to_pdf("%s - भाग %d" % (topic, section), "\n\n".join(section_text), pdf)
+                pages = pdf_pages(pdf)
+                tg_send_pdf(chat_id, pdf, "%s - भाग %d (%d पेज)" % (topic, section, pages))
+                tg_send_text(chat_id, "भाग %d तैयार - %d पेज। अगला भाग बन रहा है।" % (section, pages))
+            except Exception as e:
+                print("book section pdf error", repr(e)[:250], flush=True)
+            section_text = []
+            section += 1
+            st.update({"section": section, "chunk_no": 0})
+            _book_save_state(chat_id, st)
+            chunk_no = 0
+    # close the last section
+    if section_text:
+        try:
+            pdf = os.path.join(d, "part_%02d.pdf" % section)
+            text_to_pdf("%s - भाग %d" % (topic, section), "\n\n".join(section_text), pdf)
+            pages = pdf_pages(pdf)
+            tg_send_pdf(chat_id, pdf, "%s - भाग %d (%d पेज)" % (topic, section, pages))
+        except Exception as e:
+            print("book final pdf error", repr(e)[:250], flush=True)
+    if done >= target:
+        try:
+            os.remove(_book_state_path(chat_id))
+        except Exception:
+            pass
+        body = "किताब तैयार - %s, कुल लगभग %d पेज।" % (topic, done)
+        tg_send_text(chat_id, body)
+    elif failed:
+        body = ("रुक गया - अब तक लगभग %d पेज बन गए हैं और जो बना है वह भेज दिया। "
+                "आगे बढ़ाने के लिए /continue भेजिए।" % done)
+        tg_send_text(chat_id, body)
+    else:
+        body = ("इस बार लगभग %d पेज बने। और चाहिए तो /continue भेजिए।" % done)
+        tg_send_text(chat_id, body)
+    tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
+    vp = make_voice(body)
+    if vp:
+        tg_send_voice(chat_id, vp)
+
+
 def tg_handle(update):
     try:
         msg = update.get("message") or update.get("edited_message")
@@ -1066,6 +1268,42 @@ def tg_handle(update):
             low = "/jobs"
         if text == "नोट्स":
             tg_send_text(chat_id, "किस विषय के नोट्स चाहिए? ऐसे लिखिए: /notes भारतीय संविधान")
+            return
+        if low.startswith("/book") or low.startswith("/pdf") or low.startswith("/continue") or low.startswith("/aage"):
+            if low.startswith("/continue") or low.startswith("/aage"):
+                st = _book_state(chat_id)
+                if not st:
+                    tg_send_text(chat_id, "कोई अधूरी किताब नहीं है। नई किताब के लिए ऐसे लिखिए: /book विषय 20")
+                    return
+                if not BOOK_LOCK.acquire(blocking=False):
+                    tg_send_text(chat_id, "एक किताब पहले से बन रही है, उसके खत्म होने का इंतज़ार कीजिए।")
+                    return
+                try:
+                    tg_send_text(chat_id, "ठीक है, %s आगे बढ़ा रहा हूँ - अब तक %d पेज।" % (st["topic"], int(st.get("done") or 0)))
+                    book_run(chat_id, st)
+                finally:
+                    BOOK_LOCK.release()
+                return
+            rest = text.split(maxsplit=1)[1].strip() if len(text.split()) > 1 else ""
+            if not rest:
+                tg_send_text(chat_id, "किस विषय पर किताब चाहिए? ऐसे लिखिए: /book भारतीय संविधान 20")
+                return
+            bits = rest.rsplit(" ", 1)
+            pages = 10
+            topic = rest
+            if len(bits) == 2 and bits[1].isdigit():
+                pages = max(2, min(int(bits[1]), 200))
+                topic = bits[0].strip()
+            if not BOOK_LOCK.acquire(blocking=False):
+                tg_send_text(chat_id, "एक किताब पहले से बन रही है, उसके खत्म होने का इंतज़ार कीजिए।")
+                return
+            try:
+                st = {"topic": topic, "target": pages, "done": 0, "section": 1, "chunk_no": 0, "started": time.time()}
+                _book_save_state(chat_id, st)
+                tg_send_text(chat_id, "%s पर किताब बना रहा हूँ, लगभग %d पेज। हर भाग तैयार होते ही भेजता रहूँगा।" % (topic, pages))
+                book_run(chat_id, st)
+            finally:
+                BOOK_LOCK.release()
             return
         if low.startswith("/open"):
             rest = text[5:].strip()
@@ -1154,6 +1392,18 @@ def tg_handle(update):
                 tg_send_text(chat_id, "किस विषय के नोट्स चाहिए? ऐसे लिखिए: /notes भारतीय संविधान")
                 return
             tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
+            if topic.lower().startswith("pdf "):
+                topic = topic[4:].strip()
+                try:
+                    body_txt = ask_gemini("विषय: %s\nइस विषय पर दस पेज के बराबर साफ़ नोट्स हिंदी में लिखिए। शीर्षक और उपशीर्षक दे सकते हैं, तारे या हैश नहीं।" % topic, system=TG_SYSTEM)
+                    p = os.path.join(_book_dir(chat_id), "notes.pdf")
+                    text_to_pdf(topic, body_txt, p)
+                    tg_send_pdf(chat_id, p, topic + " - नोट्स (PDF)")
+                    tg_send_text(chat_id, "PDF तैयार है: " + topic)
+                except Exception as e:
+                    print("notes pdf error", repr(e)[:200], flush=True)
+                    tg_send_text(chat_id, "PDF नहीं बन पाया, थोड़ी देर बाद फिर भेजिए।")
+                return
             raw = ask_gemini(NOTES_PROMPT % topic, system=TG_SYSTEM)
             reply, fid, filename = make_reply(raw)
             short = reply[:300] if reply else "नोट्स तैयार हैं।"
@@ -1365,6 +1615,25 @@ def tg_selftest(secret):
             except Exception as e:
                 out["heavy_err"] = repr(e)[:400]
         return jsonify(out)
+    if demo == "pdf":
+        topic = request.args.get("topic") or "भारतीय संविधान"
+        pages = int(request.args.get("pages") or 1)
+        try:
+            parts = []
+            for i in range(pages):
+                parts.append(ask_gemini("विषय: %s\nभाग %d। इस भाग की सामग्री सरल हिंदी में लिखिए, लगभग 250 शब्द। शीर्षक दे सकते हैं, तारे नहीं।" % (topic, i + 1), system=TG_SYSTEM))
+            body_txt = "\n\n".join(parts)
+            p = os.path.join(_book_dir(0), "demo.pdf")
+            text_to_pdf(topic, body_txt, p)
+            return jsonify({"pages": pdf_pages(p), "bytes": os.path.getsize(p), "chars": len(body_txt),
+                            "text": body_txt[:200]})
+        except Exception as e:
+            return jsonify({"error": repr(e)[:400]})
+    if demo == "pdffile":
+        p = os.path.join(_book_dir(0), "demo.pdf")
+        if os.path.exists(p):
+            return send_file(p, mimetype="application/pdf", as_attachment=False, download_name="demo.pdf")
+        return jsonify({"error": "no pdf yet"}), 404
     if demo == "open":
         url = request.args.get("url") or "https://example.com"
         try:

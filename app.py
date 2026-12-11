@@ -428,6 +428,30 @@ TG_SYSTEM = """
 8. अगर उपयोगकर्ता Word फ़ाइल माँगे, तो जवाब की पहली पंक्ति में सिर्फ़ [DOCX: शीर्षक] लिखें और उसके नीचे पूरा पाठ दें।
 """
 
+FORM_TEXT = """फ़ॉर्म सहायक - आपकी जानकारी
+
+नाम - आज़ाद कुमार (अंग्रेज़ी में Azad Kumar)
+पिता का नाम - अजय कुमार (स्वर्गीय)
+माता का नाम - शारदा देवी (स्वर्गीय)
+जन्म तिथि - 10-08-2004
+लिंग - पुरुष
+वैवाहिक स्थिति - अविवाहित
+वर्ग - अनुसूचित जाति (SC)
+दिव्यांगता - दृष्टिबाधित (Blindness), 100 प्रतिशत, स्थायी
+यूडीआईडी नंबर - UP2210220020003207
+आधार नंबर - पता नहीं, बताइए
+पता - गाँव सिंघाहर, पोस्ट अलीपुर, गोला गोकरन नाथ, ज़िला खीरी, उत्तर प्रदेश, पिन 262802
+मोबाइल - 8840808108
+ईमेल - azkumar4444@gmail.com
+10वीं - पास 2022, 81.50 प्रतिशत
+12वीं - पास, परसेंटेज पता नहीं, बताइए
+फोटो - पासपोर्ट साइज़ रंगीन फोटो चाहिए
+हस्ताक्षर - अंगूठे का निशान लगता है (बायाँ अंगूठा), दायाँ भी रखा है
+
+ध्यान दें - आपके यूडीआईडी कार्ड पर नाम अजाद कुमार छपा है, आधार पर आज़ाद कुमार है। जहाँ यूडीआईडी से मिलान हो वहाँ यह अंतर बता दीजिए।
+"""
+
+
 WELCOME = """नमस्ते आज़ाद! मैं आपका स्टडी बॉट हूँ।
 
 आप मुझसे कुछ भी पूछ सकते हैं - पढ़ाई, सामान्य ज्ञान, गणित, तर्क, अंग्रेज़ी, या रोज़मर्रा की बातें।
@@ -441,20 +465,23 @@ WELCOME = """नमस्ते आज़ाद! मैं आपका स्�
 
 HELP = """कैसे इस्तेमाल करें:
 
-1. सवाल लिखकर भेजिए, या माइक दबाकर बोलिए।
+1. सवाल लिखकर भेजिए, या माइक दबाकर बोलिए। आवाज़ में भेजेंगे तो जवाब भी आवाज़ में आएगा।
 2. फ़ोटो या PDF भेजिए - उसे पढ़कर जवाब दूँगा।
 3. "आवाज़ में सुनो" दबाने पर पिछला जवाब आवाज़ में आएगा।
 4. "नई बातचीत" दबाने पर पुरानी बात भूल जाऊँगा।
 5. Word फ़ाइल चाहिए तो लिखिए - "इसका Word फ़ाइल बनाओ"।
+6. "फ़ॉर्म सहायक" दबाइए या /form लिखिए - किसी भी फ़ॉर्म के लिए आपकी पूरी जानकारी एक-एक लाइन में मिलेगी।
+   असली फ़ॉर्म भरना - किसी पोर्टल में लॉगिन करके भरना - अभी नहीं है। वह आगे आएगा।
 
 सीधे कमांड:
 /start - शुरुआत
 /help - यह मदद
 /voice - पिछला जवाब आवाज़ में
-/new - नई बातचीत"""
+/new - नई बातचीत
+/form - फ़ॉर्म के लिए आपकी जानकारी"""
 
 MAIN_KEYBOARD = {
-    "keyboard": [["आवाज़ में सुनो"], ["नई बातचीत", "मदद"]],
+    "keyboard": [["फ़ॉर्म सहायक"], ["आवाज़ में सुनो"], ["नई बातचीत", "मदद"]],
     "resize_keyboard": True,
     "is_persistent": True,
 }
@@ -647,6 +674,13 @@ def tg_handle(update):
                 _last_reply.pop(chat_id, None)
             tg_send_text(chat_id, "नई बातचीत शुरू हो गई। अब अपना सवाल पूछिए।")
             return
+        if low.startswith("/form") or text in ("फ़ॉर्म सहायक", "फॉर्म सहायक"):
+            parts = text.split(maxsplit=1)
+            head = ""
+            if len(parts) > 1 and parts[1].strip() and not text.startswith("फ़ॉर्म") and not text.startswith("फॉर्म"):
+                head = "फ़ॉर्म सहायक - " + parts[1].strip() + "\n\n"
+            tg_send_text(chat_id, head + FORM_TEXT)
+            return
         if low.startswith("/voice") or low.startswith("/awaaz") or text == "आवाज़ में सुनो":
             last = _last_reply.get(chat_id)
             if not last:
@@ -662,6 +696,7 @@ def tg_handle(update):
 
         media = None
         mime = None
+        reply_as_voice = bool(msg.get("voice") or msg.get("audio"))
         if msg.get("voice") or msg.get("audio"):
             f = msg.get("voice") or msg.get("audio")
             media = tg_download(f.get("file_id"))
@@ -698,6 +733,11 @@ def tg_handle(update):
         if not reply:
             reply = "माफ़ कीजिए, जवाब नहीं बन पाया। फिर से पूछिए।"
         tg_send_text(chat_id, reply)
+        if reply_as_voice:
+            tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
+            vpath = make_voice(reply)
+            if vpath:
+                tg_send_voice(chat_id, vpath)
         if fid:
             tg_send_document(chat_id, _files[fid][0], filename)
         with _lock:
@@ -741,6 +781,8 @@ def tg_webhook(secret):
 def tg_selftest(secret):
     if not TG_SECRET or not hmac.compare_digest(secret, TG_SECRET):
         abort(404)
+    if request.args.get("form"):
+        return jsonify({"form_text": FORM_TEXT})
     t0 = time.time()
     _diag.clear()
     p = make_voice("यह जाँच है। भारत की राजधानी नई दिल्ली है।")
@@ -766,6 +808,7 @@ def tg_status(secret):
         "model": _model_ok["name"],
         "tts_model": TTS_MODEL,
         "chats": len(_sessions),
+        "form": bool(FORM_TEXT),
         "version": "tg-1",
     })
 

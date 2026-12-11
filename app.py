@@ -515,6 +515,9 @@ def tg_send_document(chat_id, path, filename):
         print("tg document error", repr(e)[:200], flush=True)
 
 
+_diag = {}
+
+
 def _ffmpeg():
     import imageio_ffmpeg
     return imageio_ffmpeg.get_ffmpeg_exe()
@@ -534,6 +537,7 @@ def gemini_tts_wav(text):
     try:
         r = requests.post(url, json=body, timeout=120)
         if r.status_code != 200:
+            _diag["tts_http"] = "%s %s" % (r.status_code, r.text[:300])
             print("tts http", r.status_code, r.text[:300], flush=True)
             return None
         part = r.json()["candidates"][0]["content"]["parts"][0]
@@ -552,6 +556,7 @@ def gemini_tts_wav(text):
             w.writeframes(data)
         return path
     except Exception as e:
+        _diag["tts_exc"] = repr(e)[:300]
         print("tts error", repr(e)[:300], flush=True)
         return None
 
@@ -564,6 +569,7 @@ def gtts_mp3(text):
         gTTS(text=text, lang="hi", slow=False).save(path)
         return path
     except Exception as e:
+        _diag["gtts_exc"] = repr(e)[:300]
         print("gtts error", repr(e)[:300], flush=True)
         return None
 
@@ -576,10 +582,12 @@ def to_ogg(src):
                             "-b:a", "32k", "-ar", "48000", "-ac", "1", out],
                            capture_output=True, text=True, timeout=180)
         if p.returncode != 0:
+            _diag["ffmpeg"] = p.stderr[-300:]
             print("ffmpeg fail", p.stderr[-300:], flush=True)
             return None
         return out
     except Exception as e:
+        _diag["ffmpeg_exc"] = repr(e)[:300]
         print("ffmpeg error", repr(e)[:300], flush=True)
         return None
 
@@ -730,9 +738,16 @@ def tg_selftest(secret):
     if not TG_SECRET or not hmac.compare_digest(secret, TG_SECRET):
         abort(404)
     t0 = time.time()
+    _diag.clear()
     p = make_voice("यह जाँच है। भारत की राजधानी नई दिल्ली है।")
     size = os.path.getsize(p) if p else 0
-    return jsonify({"voice_ok": bool(p), "bytes": size, "seconds": round(time.time() - t0, 1)})
+    try:
+        ff = _ffmpeg()
+        _diag["ffmpeg_bin"] = ff
+    except Exception as e:
+        _diag["ffmpeg_bin_exc"] = repr(e)[:200]
+    return jsonify({"voice_ok": bool(p), "bytes": size, "seconds": round(time.time() - t0, 1),
+                    "diag": dict(_diag), "gemini_key_set": bool(GEMINI_KEY), "tts_model": TTS_MODEL})
 
 
 @app.route("/tg/<secret>/status", methods=["GET"])

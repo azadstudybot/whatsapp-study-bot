@@ -1202,6 +1202,38 @@ def tg_selftest(secret):
         raw = ask_gemini(SCRIPT_PROMPT % "भारतीय संविधान", system=TG_SYSTEM)
         reply, fid, filename = make_reply(raw)
         return jsonify({"ok": bool(fid), "file": filename, "reply": (reply or "")[:300]})
+    if demo == "browser":
+        out = {"import": False, "launch": False}
+        try:
+            from playwright.sync_api import sync_playwright
+            out["import"] = True
+        except Exception as e:
+            out["import_err"] = repr(e)[:250]
+            return jsonify(out)
+        try:
+            import resource
+            t0 = time.time()
+            with sync_playwright() as p:
+                b = p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage",
+                                                          "--disable-gpu", "--no-zygote", "--single-process"])
+                pg = b.new_page()
+                pg.goto("https://example.com", timeout=60000)
+                out["title"] = pg.title()
+                out["text"] = (pg.inner_text("body") or "")[:160]
+                b.close()
+            out["launch"] = True
+            out["seconds"] = round(time.time() - t0, 1)
+            out["peak_rss_mb"] = round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024, 1)
+        except Exception as e:
+            out["launch_err"] = repr(e)[:400]
+        try:
+            with open("/proc/meminfo") as f:
+                mi = f.read()
+            out["mem"] = {l.split(":")[0]: l.split(":")[1].strip() for l in mi.splitlines()
+                          if l.split(":")[0] in ("MemTotal", "MemAvailable")}
+        except Exception:
+            pass
+        return jsonify(out)
     if demo == "remind":
         return jsonify({"parsed": parse_reminder("कल सुबह 8 बजे याद दिलाना पढ़ने के लिए")})
     t0 = time.time()

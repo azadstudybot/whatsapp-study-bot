@@ -3,3 +3,4 @@ gunicorn
 requests
 google-genai
 python-docx
+playwright

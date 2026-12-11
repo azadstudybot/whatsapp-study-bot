@@ -468,6 +468,7 @@ WELCOME = """नमस्ते आज़ाद! मैं आपका स्�
 /quiz - अभ्यास के 5 सवाल
 /notes विषय - नोट्स की Word फ़ाइल
 /jobs - ताज़ा सरकारी भर्तियाँ
+/open लिंक - पेज पढ़कर जवाब
 /voice - पिछला जवाब आवाज़ में
 /help - सारे निर्देश"""
 
@@ -483,7 +484,8 @@ HELP = """कैसे इस्तेमाल करें:
 8. /jobs - दिव्यांगजन के लिए ताज़ा सरकारी भर्तियाँ, आधिकारिक लिंक के साथ।
 9. /script विषय - YouTube एपिसोड की स्क्रिप्ट।
 10. "कल सुबह 8 बजे याद दिलाना" कहिए - उस समय बॉट याद दिलाएगा। /reminders से सूची।
-11. /form - किसी भी फ़ॉर्म के लिए आपकी पूरी जानकारी एक-एक लाइन में।
+11. /open लिंक - कोई सार्वजनिक पेज खोलकर उसका जवाब हिंदी में। लॉगिन वाले पेज नहीं खोलता।
+12. /form - किसी भी फ़ॉर्म के लिए आपकी पूरी जानकारी एक-एक लाइन में।
     /form dsssb या /form ssc या /form rrb - उस पोर्टल के कदम और हर कदम पर चाहिए दस्तावेज़।
    असली फ़ॉर्म भरना - किसी पोर्टल में लॉगिन करके भरना - अभी नहीं है। वह आगे आएगा।
 
@@ -497,6 +499,7 @@ HELP = """कैसे इस्तेमाल करें:
 /ans - क्विज़ के जवाब जाँचें
 /notes विषय - नोट्स की Word फ़ाइल
 /jobs - ताज़ा सरकारी भर्तियाँ
+/open लिंक - पेज पढ़कर जवाब
 /script विषय - YouTube स्क्रिप्ट
 /reminders - सेट किए याद दिलाना"""
 
@@ -922,6 +925,99 @@ PORTAL_TAIL = """
 पूरी जानकारी सूची के लिए /form भेजिए।"""
 
 
+
+_BROWSER_LOCK = threading.Lock()
+
+OPEN_PROMPT = """नीचे एक वेब पेज का पाठ है।
+शीर्षक: %s
+लिंक: %s
+उपयोगकर्ता का सवाल: %s
+
+सरल हिंदी में चार छोटे वाक्यों में जवाब दीजिए। अगर पेज में ज़रूरी तारीखें, रकम या आवेदन की बातें हों तो वे ज़रूर बताइए। कोई तारा या हैश नहीं।
+
+पाठ:
+%s"""
+
+
+def _browser_read(url):
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        b = p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage",
+                                                   "--disable-gpu", "--no-zygote", "--single-process"])
+        try:
+            pg = b.new_page()
+            pg.goto(url, timeout=45000, wait_until="domcontentloaded")
+            title = pg.title()
+            if pg.query_selector("input[type=password]"):
+                return {"login": True, "title": title, "url": pg.url, "text": ""}
+            try:
+                pg.wait_for_timeout(1500)
+            except Exception:
+                pass
+            text = (pg.inner_text("body") or "")[:12000]
+            return {"login": False, "title": title, "url": pg.url, "text": text}
+        finally:
+            try:
+                b.close()
+            except Exception:
+                pass
+
+
+def open_link(chat_id, url, question):
+    if not re.match(r"^https?://", url, re.I):
+        url = "https://" + url
+    if not re.match(r"^https?://[^\s]+\.[^\s]+", url, re.I):
+        tg_send_text(chat_id, "लिंक ठीक नहीं लगा। ऐसे भेजिए: /open https://example.com")
+        return
+    if not _BROWSER_LOCK.acquire(blocking=False):
+        tg_send_text(chat_id, "अभी एक पेज खुल रहा है। एक बार में एक ही पेज खोल सकता हूँ, थोड़ी देर बाद भेजिए।")
+        return
+    done = {"v": False}
+
+    def later():
+        time.sleep(12)
+        if not done["v"]:
+            tg_send_text(chat_id, "पेज खुल रहा है, थोड़ा इंतज़ार कीजिए...")
+
+    threading.Thread(target=later, daemon=True).start()
+    try:
+        tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
+        try:
+            res = _browser_read(url)
+        except Exception as e:
+            done["v"] = True
+            print("open error", repr(e)[:300], flush=True)
+            tg_send_text(chat_id, "पेज नहीं खुल पाया। लिंक जाँचिए या थोड़ी देर बाद फिर भेजिए।")
+            return
+        done["v"] = True
+        if res.get("login"):
+            tg_send_text(chat_id, "यह पेज खुला, पर इसमें लॉगिन माँगा जा रहा है। मैं लॉगिन नहीं करता, इसलिए यहीं रोक रहा हूँ। लॉगिन के बिना दिखने वाला पेज भेजिए।")
+            return
+        text = (res.get("text") or "").strip()
+        if len(text) < 50:
+            tg_send_text(chat_id, "पेज खुला पर उसमें पढ़ने लायक कुछ नहीं मिला। दूसरा लिंक भेजिए।")
+            return
+        q = question or "इस पेज में क्या लिखा है, छोटे में बताइए।"
+        try:
+            ans = ask_gemini(OPEN_PROMPT % (res.get("title", ""), res.get("url", url), q, text), system=TG_SYSTEM)
+        except Exception as e:
+            print("open summarize error", repr(e)[:200], flush=True)
+            ans = ""
+        body = (ans or "").strip() or "पेज खुला, पर जवाब नहीं बन पाया।"
+        body = body + "\n\nलिंक: " + res.get("url", url)
+        tg_send_text(chat_id, body)
+        tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
+        vp = make_voice(body)
+        if vp:
+            tg_send_voice(chat_id, vp)
+    finally:
+        done["v"] = True
+        try:
+            _BROWSER_LOCK.release()
+        except Exception:
+            pass
+
+
 def tg_handle(update):
     try:
         msg = update.get("message") or update.get("edited_message")
@@ -970,6 +1066,14 @@ def tg_handle(update):
             low = "/jobs"
         if text == "नोट्स":
             tg_send_text(chat_id, "किस विषय के नोट्स चाहिए? ऐसे लिखिए: /notes भारतीय संविधान")
+            return
+        if low.startswith("/open"):
+            rest = text[5:].strip()
+            if not rest:
+                tg_send_text(chat_id, "कौन सा पेज खोलना है? ऐसे भेजिए: /open https://example.com")
+                return
+            bits = rest.split(maxsplit=1)
+            open_link(chat_id, bits[0], bits[1] if len(bits) > 1 else "")
             return
         if low.startswith("/jobs"):
             tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
@@ -1261,6 +1365,14 @@ def tg_selftest(secret):
             except Exception as e:
                 out["heavy_err"] = repr(e)[:400]
         return jsonify(out)
+    if demo == "open":
+        url = request.args.get("url") or "https://example.com"
+        try:
+            res = _browser_read(url)
+            return jsonify({"login": res.get("login"), "title": res.get("title"),
+                            "chars": len(res.get("text") or ""), "url": res.get("url")})
+        except Exception as e:
+            return jsonify({"error": repr(e)[:300]})
     if demo == "remind":
         return jsonify({"parsed": parse_reminder("कल सुबह 8 बजे याद दिलाना पढ़ने के लिए")})
     t0 = time.time()

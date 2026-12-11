@@ -1084,7 +1084,7 @@ def text_to_pdf(title, body_text, path):
             paras.append("<p>%s</p>" % _esc(line))
     html = ("<html><head><meta charset='utf-8'><style>"
             "@page{size:A4;margin:1.8cm}"
-            "body{font-family:'Noto Sans Devanagari','Noto Sans',sans-serif;font-size:15pt;line-height:1.75}"
+            "body{font-family:'Lohit Devanagari','Noto Sans Devanagari','Noto Sans',sans-serif;font-size:15pt;line-height:1.75}"
             "h1{font-size:21pt;margin-bottom:12pt}h2{font-size:17pt;margin-top:14pt;margin-bottom:6pt}"
             "p{margin:0 0 8pt 0}</style></head><body><h1>%s</h1>%s</body></html>"
             % (_esc(title), "".join(paras)))

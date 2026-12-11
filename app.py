@@ -1,11 +1,14 @@
+import base64
 import hmac
 import json
 import os
 import re
+import subprocess
 import tempfile
 import threading
 import time
 import uuid
+import wave
 from collections import OrderedDict
 
 import requests
@@ -19,7 +22,9 @@ from docx.shared import Pt
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 19 * 1024 * 1024
 
-MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+MODEL = os.environ.get("GEMINI_MODEL", "gemini-flash-latest")
+MODEL_CANDIDATES = [MODEL, "gemini-3.5-flash", "gemini-2.5-flash"]
+_model_ok = {"name": MODEL}
 client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
 # Secret path segment: only people with the link can open the web page.
 LINK_KEY = os.environ.get("STUDY_LINK_KEY", "")
@@ -80,7 +85,7 @@ def clean_text(t):
     return t.strip()
 
 
-def ask_gemini(prompt, history=None, media_bytes=None, mime_type=None):
+def ask_gemini(prompt, history=None, media_bytes=None, mime_type=None, system=None):
     contents = []
     for turn in (history or [])[-12:]:
         role = "user" if turn.get("role") == "user" else "model"
@@ -92,12 +97,25 @@ def ask_gemini(prompt, history=None, media_bytes=None, mime_type=None):
         parts.append(types.Part.from_bytes(data=media_bytes, mime_type=mime_type))
     parts.append(types.Part.from_text(text=prompt))
     contents.append(types.Content(role="user", parts=parts))
-    response = client.models.generate_content(
-        model=MODEL,
-        contents=contents,
-        config=types.GenerateContentConfig(system_instruction=SYSTEM_INSTRUCTION),
-    )
-    return response.text or ""
+    order = [_model_ok["name"]] + [m for m in MODEL_CANDIDATES if m != _model_ok["name"]]
+    last_err = None
+    for model in order:
+        try:
+            response = client.models.generate_content(
+                model=model,
+                contents=contents,
+                config=types.GenerateContentConfig(system_instruction=system or SYSTEM_INSTRUCTION),
+            )
+            _model_ok["name"] = model
+            return response.text or ""
+        except Exception as e:
+            last_err = e
+            s = repr(e)
+            if "NOT_FOUND" in s or "404" in s or "no longer available" in s:
+                print("model unavailable:", model, flush=True)
+                continue
+            raise
+    raise last_err
 
 
 def make_reply(reply):
@@ -372,6 +390,355 @@ def webhook():
                         _seen.popitem(last=False)
                 threading.Thread(target=handle_message, args=(msg,), daemon=True).start()
     return jsonify({"status": "ok"}), 200
+
+
+# ===================== Telegram bot (मेरा स्टडी बॉट) =====================
+
+
+def _secret_file(name):
+    here = os.path.dirname(os.path.abspath(__file__))
+    for p in ("/etc/secrets/" + name, os.path.join(here, name)):
+        try:
+            with open(p) as f:
+                v = f.read().strip()
+            if v:
+                return v
+        except OSError:
+            pass
+    return ""
+
+
+TELEGRAM_TOKEN = (os.environ.get("TELEGRAM_TOKEN") or _secret_file("telegram_token")).strip()
+TG_SECRET = (os.environ.get("TELEGRAM_WEBHOOK_SECRET") or _secret_file("telegram_webhook_secret")).strip()
+TG_API = ("https://api.telegram.org/bot" + TELEGRAM_TOKEN) if TELEGRAM_TOKEN else ""
+GEMINI_KEY = os.environ.get("GEMINI_API_KEY", "")
+TTS_MODEL = os.environ.get("GEMINI_TTS_MODEL", "gemini-2.5-flash-preview-tts")
+TTS_VOICE = os.environ.get("GEMINI_TTS_VOICE", "Kore")
+
+TG_SYSTEM = """
+आप "मेरा स्टडी बॉट" हैं - आज़ाद के अपने निजी सहायक। आज़ाद पूरी तरह दृष्टिबाधित हैं और स्क्रीन रीडर से पढ़ते हैं।
+नियम:
+1. हमेशा सरल, आसान हिंदी में जवाब दें। तकनीकी शब्द ज़रूरी हो तो अंग्रेज़ी शब्द कोष्ठक में लिखें।
+2. जवाब छोटा रखें - आम तौर पर दो से छह छोटे वाक्य। लंबा विषय हो तो छोटी-छोटी बिंदु-सूची दें।
+3. तारे, हैश, इमोजी, तालिका और भारी चिह्न न लगाएँ। सीधे वाक्य और आसान संख्या लिखें।
+4. पढ़ाई के सवाल (सामान्य ज्ञान, गणित, तर्क, अंग्रेज़ी, DSSSB MTS) में पहले सीधा जवाब दें, फिर ज़रूरत हो तो छोटा कारण।
+5. गणित का सवाल कदम-दर-कदम छोटे कदमों में हल करें।
+6. रोज़मर्रा के सवाल, खाना, सेहत, सफ़र, सरकारी काम - सबका सीधा और काम का जवाब दें।
+7. अगर सवाल साफ़ न हो तो एक छोटा सवाल पूछकर साफ़ करें।
+8. अगर उपयोगकर्ता Word फ़ाइल माँगे, तो जवाब की पहली पंक्ति में सिर्फ़ [DOCX: शीर्षक] लिखें और उसके नीचे पूरा पाठ दें।
+"""
+
+WELCOME = """नमस्ते आज़ाद! मैं आपका स्टडी बॉट हूँ।
+
+आप मुझसे कुछ भी पूछ सकते हैं - पढ़ाई, सामान्य ज्ञान, गणित, तर्क, अंग्रेज़ी, या रोज़मर्रा की बातें।
+
+लिखकर भेजिए, या माइक दबाकर आवाज़ में बोलिए। जवाब आवाज़ में सुनने के लिए नीचे "आवाज़ में सुनो" दबाइए।
+
+नीचे के बटन:
+आवाज़ में सुनो - पिछला जवाब आवाज़ में सुनिए
+नई बातचीत - नई शुरुआत
+मदद - सारे निर्देश"""
+
+HELP = """कैसे इस्तेमाल करें:
+
+1. सवाल लिखकर भेजिए, या माइक दबाकर बोलिए।
+2. फ़ोटो या PDF भेजिए - उसे पढ़कर जवाब दूँगा।
+3. "आवाज़ में सुनो" दबाने पर पिछला जवाब आवाज़ में आएगा।
+4. "नई बातचीत" दबाने पर पुरानी बात भूल जाऊँगा।
+5. Word फ़ाइल चाहिए तो लिखिए - "इसका Word फ़ाइल बनाओ"।
+
+सीधे कमांड:
+/start - शुरुआत
+/help - यह मदद
+/voice - पिछला जवाब आवाज़ में
+/new - नई बातचीत"""
+
+MAIN_KEYBOARD = {
+    "keyboard": [["आवाज़ में सुनो"], ["नई बातचीत", "मदद"]],
+    "resize_keyboard": True,
+    "is_persistent": True,
+}
+
+_sessions = {}
+_last_reply = {}
+_tg_seen = OrderedDict()
+
+
+def tg_call(method, params=None, files=None, timeout=90):
+    if not TG_API:
+        return None
+    try:
+        if files:
+            r = requests.post(TG_API + "/" + method, data=params or {}, files=files, timeout=timeout)
+        else:
+            r = requests.post(TG_API + "/" + method, json=params or {}, timeout=timeout)
+        j = r.json()
+        if not j.get("ok"):
+            print("tg error", method, str(j)[:300], flush=True)
+        return j
+    except Exception as e:
+        print("tg exception", method, repr(e)[:300], flush=True)
+        return None
+
+
+def tg_send_text(chat_id, text, kb=True):
+    text = (text or "माफ़ कीजिए, जवाब नहीं बन पाया।").strip()
+    chunks = [text[i:i + 3500] for i in range(0, len(text), 3500)] or [text]
+    for i, chunk in enumerate(chunks):
+        params = {"chat_id": chat_id, "text": chunk, "disable_web_page_preview": True}
+        if kb and i == len(chunks) - 1:
+            params["reply_markup"] = MAIN_KEYBOARD
+        tg_call("sendMessage", params)
+
+
+def tg_download(file_id):
+    j = tg_call("getFile", {"file_id": file_id})
+    if not j or not j.get("ok"):
+        return None
+    path = j["result"].get("file_path")
+    if not path:
+        return None
+    try:
+        r = requests.get("https://api.telegram.org/file/bot" + TELEGRAM_TOKEN + "/" + path, timeout=120)
+        return r.content if r.ok else None
+    except Exception as e:
+        print("tg download error", repr(e)[:200], flush=True)
+        return None
+
+
+def tg_send_document(chat_id, path, filename):
+    try:
+        with open(path, "rb") as f:
+            tg_call("sendDocument", {"chat_id": chat_id, "caption": filename},
+                    files={"document": (filename, f, DOCX_MIME)}, timeout=180)
+    except Exception as e:
+        print("tg document error", repr(e)[:200], flush=True)
+
+
+def _ffmpeg():
+    import imageio_ffmpeg
+    return imageio_ffmpeg.get_ffmpeg_exe()
+
+
+def gemini_tts_wav(text):
+    """Gemini TTS -> 24 kHz mono WAV. Returns path or None."""
+    url = ("https://generativelanguage.googleapis.com/v1beta/models/" + TTS_MODEL +
+           ":generateContent?key=" + GEMINI_KEY)
+    body = {
+        "contents": [{"parts": [{"text": text}]}],
+        "generationConfig": {
+            "responseModalities": ["AUDIO"],
+            "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": TTS_VOICE}}},
+        },
+    }
+    try:
+        r = requests.post(url, json=body, timeout=120)
+        if r.status_code != 200:
+            print("tts http", r.status_code, r.text[:300], flush=True)
+            return None
+        part = r.json()["candidates"][0]["content"]["parts"][0]
+        inline = part["inlineData"]
+        data = base64.b64decode(inline["data"])
+        rate = 24000
+        m = re.search(r"rate=(\d+)", inline.get("mimeType", ""))
+        if m:
+            rate = int(m.group(1))
+        fd, path = tempfile.mkstemp(suffix=".wav")
+        os.close(fd)
+        with wave.open(path, "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(rate)
+            w.writeframes(data)
+        return path
+    except Exception as e:
+        print("tts error", repr(e)[:300], flush=True)
+        return None
+
+
+def gtts_mp3(text):
+    try:
+        from gtts import gTTS
+        fd, path = tempfile.mkstemp(suffix=".mp3")
+        os.close(fd)
+        gTTS(text=text, lang="hi", slow=False).save(path)
+        return path
+    except Exception as e:
+        print("gtts error", repr(e)[:300], flush=True)
+        return None
+
+
+def to_ogg(src):
+    try:
+        fd, out = tempfile.mkstemp(suffix=".ogg")
+        os.close(fd)
+        p = subprocess.run([_ffmpeg(), "-y", "-i", src, "-c:a", "libopus",
+                            "-b:a", "32k", "-ar", "48000", "-ac", "1", out],
+                           capture_output=True, text=True, timeout=180)
+        if p.returncode != 0:
+            print("ffmpeg fail", p.stderr[-300:], flush=True)
+            return None
+        return out
+    except Exception as e:
+        print("ffmpeg error", repr(e)[:300], flush=True)
+        return None
+
+
+def make_voice(text):
+    clean = re.sub(r"\[[^\]]*\]", " ", text or "")
+    clean = re.sub(r"[*#`_|<>{}~^\\]", " ", clean)
+    clean = re.sub(r"https?://\S+", " ", clean)
+    clean = re.sub(r"\s+", " ", clean).strip()[:1200]
+    if not clean:
+        return None
+    src = gemini_tts_wav(clean)
+    if not src:
+        src = gtts_mp3(clean)
+    if not src:
+        return None
+    return to_ogg(src)
+
+
+def tg_send_voice(chat_id, ogg_path):
+    try:
+        with open(ogg_path, "rb") as f:
+            tg_call("sendVoice", {"chat_id": chat_id, "caption": ""},
+                    files={"voice": ("jawab.ogg", f, "audio/ogg")}, timeout=180)
+    except Exception as e:
+        print("tg voice error", repr(e)[:200], flush=True)
+
+
+def tg_handle(update):
+    try:
+        msg = update.get("message") or update.get("edited_message")
+        if not msg:
+            return
+        chat = msg.get("chat") or {}
+        chat_id = chat.get("id")
+        if not chat_id:
+            return
+        text = (msg.get("text") or "").strip()
+        low = text.lower()
+
+        if low.startswith("/start") or low == "start":
+            with _lock:
+                _sessions.pop(chat_id, None)
+                _last_reply.pop(chat_id, None)
+            tg_send_text(chat_id, WELCOME)
+            return
+        if low.startswith("/help") or text == "मदद":
+            tg_send_text(chat_id, HELP)
+            return
+        if low.startswith("/new") or low.startswith("/naya") or text == "नई बातचीत":
+            with _lock:
+                _sessions.pop(chat_id, None)
+                _last_reply.pop(chat_id, None)
+            tg_send_text(chat_id, "नई बातचीत शुरू हो गई। अब अपना सवाल पूछिए।")
+            return
+        if low.startswith("/voice") or low.startswith("/awaaz") or text == "आवाज़ में सुनो":
+            last = _last_reply.get(chat_id)
+            if not last:
+                tg_send_text(chat_id, "पहले कोई सवाल पूछिए, फिर उसका जवाब आवाज़ में सुन सकते हैं।")
+                return
+            tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
+            path = make_voice(last)
+            if path:
+                tg_send_voice(chat_id, path)
+            else:
+                tg_send_text(chat_id, "माफ़ कीजिए, आवाज़ नहीं बन पाई। फिर से कोशिश कीजिए।")
+            return
+
+        media = None
+        mime = None
+        if msg.get("voice") or msg.get("audio"):
+            f = msg.get("voice") or msg.get("audio")
+            media = tg_download(f.get("file_id"))
+            mime = (f.get("mime_type") or "audio/ogg").split(";")[0]
+            if not text:
+                text = "यह आवाज़ संदेश सुनकर उसका हिंदी में जवाब दीजिए।"
+        elif msg.get("photo"):
+            f = msg["photo"][-1]
+            media = tg_download(f.get("file_id"))
+            mime = "image/jpeg"
+            if not text:
+                text = "इस तस्वीर में जो लिखा है उसे पढ़कर बताइए और जवाब दीजिए।"
+        elif msg.get("document"):
+            doc = msg["document"]
+            m = (doc.get("mime_type") or "").split(";")[0]
+            if m == "application/pdf":
+                media = tg_download(doc.get("file_id"))
+                mime = m
+                if not text:
+                    text = "इस PDF की सामग्री पढ़कर जवाब दीजिए।"
+            else:
+                tg_send_text(chat_id, "अभी सिर्फ़ PDF फ़ाइल पढ़ सकता हूँ। फ़ोटो, आवाज़ या सवाल भेजिए।")
+                return
+
+        if not text:
+            tg_send_text(chat_id, "कुछ लिखिए या आवाज़ भेजिए, मैं जवाब दूँगा।")
+            return
+
+        tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
+        with _lock:
+            history = list(_sessions.get(chat_id, []))
+        raw = ask_gemini(text, history, media, mime, system=TG_SYSTEM)
+        reply, fid, filename = make_reply(raw)
+        if not reply:
+            reply = "माफ़ कीजिए, जवाब नहीं बन पाया। फिर से पूछिए।"
+        tg_send_text(chat_id, reply)
+        if fid:
+            tg_send_document(chat_id, _files[fid][0], filename)
+        with _lock:
+            h = _sessions.setdefault(chat_id, [])
+            h.append({"role": "user", "text": text[:2000]})
+            h.append({"role": "model", "text": reply[:4000]})
+            del h[:-10]
+            _last_reply[chat_id] = reply
+    except Exception as e:
+        print("tg handle error", repr(e)[:400], flush=True)
+
+
+@app.route("/health", methods=["GET"])
+def health():
+    return "ok", 200
+
+
+@app.route("/tg/<secret>", methods=["POST"])
+def tg_webhook(secret):
+    if not TELEGRAM_TOKEN:
+        return jsonify({"status": "parked"}), 200
+    if not TG_SECRET or not hmac.compare_digest(secret, TG_SECRET):
+        abort(404)
+    hdr = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
+    if hdr and not hmac.compare_digest(hdr, TG_SECRET):
+        abort(403)
+    update = request.get_json(silent=True) or {}
+    uid = update.get("update_id")
+    with _lock:
+        if uid is not None:
+            if uid in _tg_seen:
+                return jsonify({"ok": True})
+            _tg_seen[uid] = 1
+            while len(_tg_seen) > 800:
+                _tg_seen.popitem(last=False)
+    threading.Thread(target=tg_handle, args=(update,), daemon=True).start()
+    return jsonify({"ok": True})
+
+
+@app.route("/tg/<secret>/status", methods=["GET"])
+def tg_status(secret):
+    if not TG_SECRET or not hmac.compare_digest(secret, TG_SECRET):
+        abort(404)
+    info = tg_call("getMe", {}) or {}
+    return jsonify({
+        "bot": (info.get("result") or {}).get("username"),
+        "token_set": bool(TELEGRAM_TOKEN),
+        "gemini_key_set": bool(GEMINI_KEY),
+        "model": _model_ok["name"],
+        "tts_model": TTS_MODEL,
+        "chats": len(_sessions),
+        "version": "tg-1",
+    })
 
 
 if __name__ == "__main__":

@@ -725,6 +725,16 @@ def tg_webhook(secret):
     return jsonify({"ok": True})
 
 
+@app.route("/tg/<secret>/selftest", methods=["GET"])
+def tg_selftest(secret):
+    if not TG_SECRET or not hmac.compare_digest(secret, TG_SECRET):
+        abort(404)
+    t0 = time.time()
+    p = make_voice("यह जाँच है। भारत की राजधानी नई दिल्ली है।")
+    size = os.path.getsize(p) if p else 0
+    return jsonify({"voice_ok": bool(p), "bytes": size, "seconds": round(time.time() - t0, 1)})
+
+
 @app.route("/tg/<secret>/status", methods=["GET"])
 def tg_status(secret):
     if not TG_SECRET or not hmac.compare_digest(secret, TG_SECRET):

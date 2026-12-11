@@ -1227,12 +1227,34 @@ def tg_selftest(secret):
         except Exception as e:
             out["launch_err"] = repr(e)[:400]
         try:
-            with open("/proc/meminfo") as f:
-                mi = f.read()
-            out["mem"] = {l.split(":")[0]: l.split(":")[1].strip() for l in mi.splitlines()
-                          if l.split(":")[0] in ("MemTotal", "MemAvailable")}
+            cg = {}
+            for p in ("/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory.current",
+                      "/sys/fs/cgroup/memory/memory.limit_in_bytes",
+                      "/sys/fs/cgroup/memory/memory.usage_in_bytes",
+                      "/sys/fs/cgroup/cpu.max"):
+                try:
+                    with open(p) as f:
+                        cg[p.split("/")[-1]] = f.read().strip()
+                except Exception:
+                    pass
+            out["cgroup"] = cg
+            out["cpus"] = os.cpu_count()
         except Exception:
             pass
+        if request.args.get("heavy"):
+            try:
+                t0 = time.time()
+                with sync_playwright() as p:
+                    b = p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage",
+                                                              "--disable-gpu", "--no-zygote", "--single-process"])
+                    pg = b.new_page()
+                    pg.goto("https://www.freejobalert.com/", timeout=60000)
+                    out["heavy_title"] = pg.title()
+                    out["heavy_len"] = len(pg.inner_text("body") or "")
+                    b.close()
+                out["heavy_seconds"] = round(time.time() - t0, 1)
+            except Exception as e:
+                out["heavy_err"] = repr(e)[:400]
         return jsonify(out)
     if demo == "remind":
         return jsonify({"parsed": parse_reminder("कल सुबह 8 बजे याद दिलाना पढ़ने के लिए")})

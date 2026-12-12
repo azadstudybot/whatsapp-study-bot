@@ -2024,6 +2024,8 @@ def tg_handle(update):
                     print("samjhao check error", repr(e)[:200], flush=True)
             body = (ans or "").strip() or "अभी समझा नहीं पाया। थोड़ी देर बाद फिर भेजिए।"
             body = clean_book_text(body)
+            if hint:
+                body = body.rstrip() + "\nजाँच - " + hint + "।"
             tg_send_text(chat_id, body)
             tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
             vp = make_voice(body, limit=1500)

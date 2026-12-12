@@ -29,8 +29,8 @@ def _secret_file(name):
     return ""
 
 
-TOKEN = (os.environ.get("TELEGRAM_TOKEN") or _secret_file("telegram_token")).strip()
-SECRET = (os.environ.get("TELEGRAM_WEBHOOK_SECRET") or _secret_file("telegram_webhook_secret")).strip()
+TOKEN = (os.environ.get("GROK_TELEGRAM_TOKEN") or _secret_file("grok_telegram_token")).strip()
+SECRET = (os.environ.get("GROK_WEBHOOK_SECRET") or _secret_file("grok_webhook_secret")).strip()
 GEMINI_KEY = os.environ.get("GEMINI_API_KEY", "")
 API = ("https://api.telegram.org/bot" + TOKEN) if TOKEN else ""
 MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash")

@@ -2612,5 +2612,35 @@ _rem_load()
 threading.Thread(target=_rem_loop, daemon=True).start()
 
 
+# ---------------- second bot: general assistant (grokbot) ----------------
+try:
+    import grokbot
+except Exception as _e:
+    grokbot = None
+    print("grokbot import failed", repr(_e)[:200], flush=True)
+
+if grokbot is not None:
+    @app.route("/grok/<secret>", methods=["POST"])
+    def grok_webhook(secret):
+        if not grokbot.TOKEN:
+            return jsonify({"status": "no token"}), 200
+        if not grokbot.SECRET or not hmac.compare_digest(secret, grokbot.SECRET):
+            abort(404)
+        hdr = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
+        if hdr and not hmac.compare_digest(hdr, grokbot.SECRET):
+            abort(403)
+        upd = request.get_json(silent=True) or {}
+        threading.Thread(target=grokbot.handle, args=(upd,), daemon=True).start()
+        return jsonify({"ok": True})
+
+    @app.route("/grok/<secret>/status", methods=["GET"])
+    def grok_status(secret):
+        if not grokbot.SECRET or not hmac.compare_digest(secret, grokbot.SECRET):
+            abort(404)
+        info = grokbot.tg("getMe", {}) or {}
+        return jsonify({"bot": (info.get("result") or {}).get("username"),
+                        "token_set": bool(grokbot.TOKEN), "version": "grok-1"})
+
+
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 7860)))

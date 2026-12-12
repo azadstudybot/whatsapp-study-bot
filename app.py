@@ -457,6 +457,20 @@ FORM_TEXT = """फ़ॉर्म सहायक - आपकी जानका
 """
 
 
+
+SAMJHAO_SYSTEM = """
+आप एक शिक्षक हैं जो पूरी तरह दृष्टिबाधित छात्र को पढ़ा रहे हैं। छात्र स्क्रीन रीडर से सुनता है।
+
+नियम:
+1. सरल हिंदी, छोटे वाक्य। हर कदम एक अलग पंक्ति में।
+2. गणित और तर्क में हर कदम पूरे शब्दों में बोलिए, जैसे "दो सौ चौरासी में चार का भाग सत्तर लगता है"। सिर्फ़ चिह्न, तालिका या खाली सूत्र न लिखिए।
+3. संख्याएँ, भिन्न और चिह्न बोलचाल की हिंदी में लिखिए - "तीन बटा चार", "गुणा", "बराबर"।
+4. दिखने वाली बात कभी न लिखिए - "देखिए", "यहाँ देखें", "ऊपर दिया है", "चार्ट में", "तालिका में" जैसे शब्द नहीं। जगह या आकार ज़रूरी हो तो शब्दों में बताइए।
+5. तारे, हैश, इमोजी, तालिका नहीं।
+6. आखिर में एक पंक्ति में तरीका दोहराइए, ऐसे: "तरीका - पहले गुणा, फिर भाग, फिर जोड़।"
+7. कुल मिलाकर बारह से चौदह छोटी पंक्तियों में रहिए, क्योंकि यह आवाज़ में भी सुनाया जाएगा।
+"""
+
 WELCOME = """नमस्ते आज़ाद! मैं आपका स्टडी बॉट हूँ।
 
 आप मुझसे कुछ भी पूछ सकते हैं - पढ़ाई, सामान्य ज्ञान, गणित, तर्क, अंग्रेज़ी, या रोज़मर्रा की बातें।
@@ -478,6 +492,7 @@ WELCOME = """नमस्ते आज़ाद! मैं आपका स्�
 /fill 3 - उस लिंक का फ़ॉर्म भरें
 /submit - आपकी हाँ के बाद जमा
 /video विषय 5 - स्लाइड और आवाज़ वाला वीडियो
+/samjhao सवाल - कदम-दर-कदम समझाया
 /voice - पिछला जवाब आवाज़ में
 /help - सारे निर्देश"""
 
@@ -495,9 +510,10 @@ HELP = """कैसे इस्तेमाल करें:
 10. "कल सुबह 8 बजे याद दिलाना" कहिए - उस समय बॉट याद दिलाएगा। /reminders से सूची।
 11. /open लिंक - कोई सार्वजनिक पेज खोलकर उसका जवाब हिंदी में। लॉगिन वाले पेज नहीं खोलता।
 12. /pdf विषय - छोटा PDF। /book विषय 100 - बड़ी किताब PDF में, भाग-भाग करके। /continue - अधूरी किताब आगे बढ़ाइए।
-13. बॉट आपका अपना DSSSB आवेदन (पोस्ट 810/26) नहीं छुएगा। पोर्टल का काम सिर्फ़ तब, जब आप कहें।
-14. पोर्टल पर लॉगिन और फ़ॉर्म: /login dsssb, फिर /otp 123456, फिर /pages, /fill 3, और आपकी हाँ के बाद /submit। /logout से सेशन मिटता है।
-15. /form - किसी भी फ़ॉर्म के लिए आपकी पूरी जानकारी एक-एक लाइन में।
+13. /samjhao सवाल - शिक्षक की तरह कदम-दर-कदम समझाया जाएगा, पूरे शब्दों में, आवाज़ में भी।
+14. बॉट आपका अपना DSSSB आवेदन (पोस्ट 810/26) नहीं छुएगा। पोर्टल का काम सिर्फ़ तब, जब आप कहें।
+15. पोर्टल पर लॉगिन और फ़ॉर्म: /login dsssb, फिर /otp 123456, फिर /pages, /fill 3, और आपकी हाँ के बाद /submit। /logout से सेशन मिटता है।
+16. /form - किसी भी फ़ॉर्म के लिए आपकी पूरी जानकारी एक-एक लाइन में।
     /form dsssb या /form ssc या /form rrb - उस पोर्टल के कदम और हर कदम पर चाहिए दस्तावेज़।
    असली फ़ॉर्म भरना - किसी पोर्टल में लॉगिन करके भरना - अभी नहीं है। वह आगे आएगा।
 
@@ -659,11 +675,11 @@ def to_ogg(src):
         return None
 
 
-def make_voice(text):
+def make_voice(text, limit=700):
     clean = re.sub(r"\[[^\]]*\]", " ", text or "")
     clean = re.sub(r"[*#`_|<>{}~^\\]", " ", clean)
     clean = re.sub(r"https?://\S+", " ", clean)
-    clean = re.sub(r"\s+", " ", clean).strip()[:700]
+    clean = re.sub(r"\s+", " ", clean).strip()[:limit]
     if not clean:
         return None
     src = gemini_tts_wav(clean)
@@ -1812,6 +1828,30 @@ def tg_handle(update):
         if text == "नोट्स":
             tg_send_text(chat_id, "किस विषय के नोट्स चाहिए? ऐसे लिखिए: /notes भारतीय संविधान")
             return
+        if low.startswith("/samjhao") or text.startswith("समझाओ"):
+            q = text
+            for pref in ("/samjhao", "समझाओ"):
+                if q.lower().startswith(pref):
+                    q = q[len(pref):]
+                    break
+            q = q.strip(" :,-")
+            if not q:
+                tg_send_text(chat_id, "क्या समझाना है? ऐसे लिखिए: /samjhao 284 को 4 से भाग दो")
+                return
+            tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
+            try:
+                ans = ask_gemini(q, system=SAMJHAO_SYSTEM)
+            except Exception as e:
+                print("samjhao error", repr(e)[:200], flush=True)
+                ans = ""
+            body = (ans or "").strip() or "अभी समझा नहीं पाया। थोड़ी देर बाद फिर भेजिए।"
+            body = clean_book_text(body)
+            tg_send_text(chat_id, body)
+            tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
+            vp = make_voice(body, limit=1500)
+            if vp:
+                tg_send_voice(chat_id, vp)
+            return
         if low.startswith("/video"):
             parts = text.split(maxsplit=2)
             if len(parts) < 2:
@@ -2230,6 +2270,13 @@ def tg_selftest(secret):
             except Exception as e:
                 out["heavy_err"] = repr(e)[:400]
         return jsonify(out)
+    if demo == "samjhao":
+        q = request.args.get("q") or "दो सौ चौरासी को चार से भाग दो"
+        try:
+            ans = ask_gemini(q, system=SAMJHAO_SYSTEM)
+            return jsonify({"q": q, "answer": ans, "chars": len(ans or "")})
+        except Exception as e:
+            return jsonify({"error": repr(e)[:300]})
     if demo == "videostart":
         mins = float(request.args.get("min") or 2)
         topic = request.args.get("topic") or "भारतीय संविधान"

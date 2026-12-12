@@ -1,6 +1,7 @@
 import base64
 import datetime
 import hmac
+import io
 import json
 import os
 import re
@@ -423,6 +424,7 @@ TTS_VOICE = os.environ.get("GEMINI_TTS_VOICE", "Kore")
 TG_SYSTEM = """
 आप "मेरा स्टडी बॉट" हैं - आज़ाद के अपने निजी सहायक। आज़ाद पूरी तरह दृष्टिबाधित हैं और स्क्रीन रीडर से पढ़ते हैं।
 नियम:
+0. आप आज़ाद के निजी सहायक हैं - सिर्फ़ पढ़ाई नहीं। पढ़ाई, रोज़मर्रा की बातें, सरकारी काम और कागज़, सेहत, सफ़र, खाना, तकनीक, भाषा, लिखने-पढ़ने का काम, हिसाब - जो भी पूछें, उसका सीधा और काम का जवाब दें।
 1. हमेशा सरल, आसान हिंदी में जवाब दें। तकनीकी शब्द ज़रूरी हो तो अंग्रेज़ी शब्द कोष्ठक में लिखें।
 2. जवाब छोटा रखें - ज़्यादा से ज़्यादा चार छोटे वाक्य, क्योंकि हर जवाब आवाज़ में भी सुनाया जाता है। लंबा विषय हो तो सबसे ज़रूरी बात पहले कहें और पूछें कि आगे बताऊँ।
 3. तारे, हैश, इमोजी, तालिका और भारी चिह्न न लगाएँ। सीधे वाक्य और आसान संख्या लिखें।
@@ -457,6 +459,67 @@ FORM_TEXT = """फ़ॉर्म सहायक - आपकी जानका
 """
 
 
+
+
+ARITH_CHECK = """नीचे एक शिक्षक का जवाब है जो दृष्टिबाधित छात्र को दिया जाएगा।
+इसे ध्यान से जाँचिए - खासकर हर संख्या, हर जोड़, घटाव, गुणा और भाग।
+अगर कोई गलती है तो पूरा जवाब ठीक करके फिर से लिखिए, उसी ढाँचे में।
+अगर सब ठीक है तो जवाब बिल्कुल वैसा ही लौटाइए, कुछ जोड़िए या घटाइए नहीं।
+
+जवाब:
+%s"""
+
+
+def _hindi_words_num(n):
+    return str(n)
+
+
+def arith_hint(q):
+    """Return a plain-words ground truth for simple arithmetic in the question, or empty."""
+    t = q.replace(",", "")
+    words = {"भाग": "/", "बटा": "/", "गुणा": "*", "जोड़": "+", "घटा": "-", "घटाओ": "-"}
+    for w, op in words.items():
+        if w in t:
+            nums = re.findall(r"\d+", t)
+            if len(nums) >= 2:
+                a, b = float(nums[0]), float(nums[1])
+                try:
+                    if op == "/" and b:
+                        r = a / b
+                    elif op == "*":
+                        r = a * b
+                    elif op == "+":
+                        r = a + b
+                    elif op == "-":
+                        r = a - b
+                    else:
+                        return ""
+                    if r == int(r):
+                        r = int(r)
+                    fa = int(a) if a == int(a) else a
+                    fb = int(b) if b == int(b) else b
+                    return "%s %s %s का सही उत्तर %s है" % (fa, op, fb, r)
+                except Exception:
+                    return ""
+    m = re.match(r"^\s*(\d+)\s*([+\-*/x])\s*(\d+)\s*$", t.strip())
+    if m:
+        a, op, b = float(m.group(1)), m.group(2), float(m.group(3))
+        if op == "+":
+            r = a + b
+        elif op == "-":
+            r = a - b
+        elif op == "*" or op == "x":
+            r = a * b
+        else:
+            if not b:
+                return ""
+            r = a / b
+        if r == int(r):
+            r = int(r)
+        fa = int(a) if a == int(a) else a
+        fb = int(b) if b == int(b) else b
+        return "%s %s %s का सही उत्तर %s है" % (fa, op, fb, r)
+    return ""
 
 SAMJHAO_SYSTEM = """
 आप एक शिक्षक हैं जो पूरी तरह दृष्टिबाधित छात्र को पढ़ा रहे हैं। छात्र स्क्रीन रीडर से सुनता है।
@@ -513,7 +576,8 @@ HELP = """कैसे इस्तेमाल करें:
 13. /samjhao सवाल - शिक्षक की तरह कदम-दर-कदम समझाया जाएगा, पूरे शब्दों में, आवाज़ में भी।
 14. बॉट आपका अपना DSSSB आवेदन (पोस्ट 810/26) नहीं छुएगा। पोर्टल का काम सिर्फ़ तब, जब आप कहें।
 15. पोर्टल पर लॉगिन और फ़ॉर्म: /login dsssb, फिर /otp 123456, फिर /pages, /fill 3, और आपकी हाँ के बाद /submit। /logout से सेशन मिटता है।
-16. /form - किसी भी फ़ॉर्म के लिए आपकी पूरी जानकारी एक-एक लाइन में।
+16. फ़ोटो के साथ कैप्शन में लिखिए: pdf / 50 kb / 200x230 / print - फ़ोटो का PDF, साइज़ या प्रिंट वाला पेज बन जाएगा।
+17. /form - किसी भी फ़ॉर्म के लिए आपकी पूरी जानकारी एक-एक लाइन में।
     /form dsssb या /form ssc या /form rrb - उस पोर्टल के कदम और हर कदम पर चाहिए दस्तावेज़।
    असली फ़ॉर्म भरना - किसी पोर्टल में लॉगिन करके भरना - अभी नहीं है। वह आगे आएगा।
 
@@ -1779,6 +1843,111 @@ def tg_send_video(chat_id, path, caption):
         print("send video error", repr(e)[:200], flush=True)
 
 
+# ---------------- photo tools: pdf, resize, kb, print ----------------
+PHOTO_DIR = "/tmp/photo"
+
+
+def _photo_dir(chat_id):
+    d = os.path.join(PHOTO_DIR, str(chat_id))
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def _open_image(data):
+    from PIL import Image
+    im = Image.open(io.BytesIO(data))
+    if im.mode not in ("RGB", "L"):
+        im = im.convert("RGB")
+    return im
+
+
+def _kb_words(n):
+    return "%d किलोबाइट" % int(round(n / 1024.0))
+
+
+def _save_under_kb(im, path, target_kb):
+    from PIL import Image
+    work = im.copy()
+    for _ in range(9):
+        for q in (88, 78, 68, 58, 48, 38, 28, 20):
+            work.save(path, "JPEG", quality=q, optimize=True)
+            if os.path.getsize(path) <= target_kb * 1024:
+                return True
+        work = work.resize((max(200, int(work.width * 0.8)), max(200, int(work.height * 0.8))), Image.LANCZOS)
+    return os.path.getsize(path) <= target_kb * 1024
+
+
+def _fit_px(im, w, h):
+    from PIL import Image
+    src_ratio = im.width / float(im.height)
+    dst_ratio = w / float(h)
+    if src_ratio > dst_ratio:
+        new_h = h
+        new_w = int(round(h * src_ratio))
+    else:
+        new_w = w
+        new_h = int(round(w / src_ratio))
+    im2 = im.resize((new_w, new_h), Image.LANCZOS)
+    left = (new_w - w) // 2
+    top = (new_h - h) // 2
+    return im2.crop((left, top, left + w, top + h))
+
+
+def _a4_page(im, path, margin_cm=1.5, dpi=300):
+    from PIL import Image
+    pw, ph = int(21.0 / 2.54 * dpi), int(29.7 / 2.54 * dpi)
+    m = int(margin_cm / 2.54 * dpi)
+    page = Image.new("RGB", (pw, ph), "white")
+    max_w, max_h = pw - 2 * m, ph - 2 * m
+    scale = min(max_w / float(im.width), max_h / float(im.height))
+    nw, nh = max(1, int(im.width * scale)), max(1, int(im.height * scale))
+    pic = im.resize((nw, nh), Image.LANCZOS)
+    page.paste(pic, ((pw - nw) // 2, (ph - nh) // 2))
+    page.save(path, "PDF", resolution=dpi)
+    return pw, ph
+
+
+def photo_tools(chat_id, data, caption):
+    """Returns (reply_text, file_path, file_kind) or (None, None, None) if not a photo request."""
+    cap = (caption or "").lower()
+    if not cap:
+        return None, None, None
+    d = _photo_dir(chat_id)
+    try:
+        im = _open_image(data)
+    except Exception as e:
+        print("photo open error", repr(e)[:200], flush=True)
+        return "फ़ोटो नहीं खुल पाई। दूबारा भेजिए।", None, None
+    w, h = im.size
+    m = re.search(r"(\d{2,4})\s*(?:x|×|by)\s*(\d{2,4})", cap)
+    kb = re.search(r"(\d{1,3})\s*(?:kb|केबी|किलोबाइट)", cap)
+    if kb:
+        target = int(kb.group(1))
+        out = os.path.join(d, "photo_%dkb.jpg" % target)
+        ok = _save_under_kb(im, out, target)
+        size = os.path.getsize(out)
+        txt = ("फ़ोटो तैयार - %s, और चौड़ाई %d, ऊँचाई %d पिक्सल।" % (_kb_words(size), w, h))
+        if not ok:
+            txt = ("%d किलोबाइट तक नहीं ला पाया, अभी %s है। थोड़ा और छोटा आकार माँगिए।" % (target, _kb_words(size)))
+        return txt, out, "photo"
+    if m:
+        tw, th = int(m.group(1)), int(m.group(2))
+        im2 = _fit_px(im, tw, th)
+        out = os.path.join(d, "photo_%dx%d.jpg" % (tw, th))
+        im2.save(out, "JPEG", quality=90, optimize=True)
+        return ("फ़ोटो %d गुणा %d पिक्सल की बन गई, %s।" % (tw, th, _kb_words(os.path.getsize(out)))), out, "photo"
+    if "print" in cap or "प्रिंट" in cap or "a4" in cap:
+        out = os.path.join(d, "print.pdf")
+        _a4_page(im, out, margin_cm=1.5)
+        return ("प्रिंट के लिए A4 पेज बन गया, फ़ोटो बीच में, चारों तरफ़ डेढ़ सेंटीमीटर जगह। फ़ाइल %s की है।" % _kb_words(os.path.getsize(out))), out, "pdf"
+    if "pdf" in cap:
+        out = os.path.join(d, "photo.pdf")
+        _a4_page(im, out, margin_cm=1.0)
+        return ("फ़ोटो का PDF बन गया, A4 पेज पर। फ़ाइल %s की है।" % _kb_words(os.path.getsize(out))), out, "pdf"
+    return None, None, None
+
+
+
 def tg_handle(update):
     try:
         msg = update.get("message") or update.get("edited_message")
@@ -1839,11 +2008,20 @@ def tg_handle(update):
                 tg_send_text(chat_id, "क्या समझाना है? ऐसे लिखिए: /samjhao 284 को 4 से भाग दो")
                 return
             tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
+            hint = arith_hint(q)
+            ask = q if not hint else (q + "\n\n(जाँच के लिए: " + hint + " - अंत में यही उत्तर बताइए।)")
             try:
-                ans = ask_gemini(q, system=SAMJHAO_SYSTEM)
+                ans = ask_gemini(ask, system=SAMJHAO_SYSTEM)
             except Exception as e:
                 print("samjhao error", repr(e)[:200], flush=True)
                 ans = ""
+            if ans and len(ans) > 80:
+                try:
+                    fixed = ask_gemini(ARITH_CHECK % ans, system="आप गणित के शिक्षक हैं और गलतियाँ पकड़ते हैं।")
+                    if fixed and len(fixed.strip()) > 80:
+                        ans = fixed
+                except Exception as e:
+                    print("samjhao check error", repr(e)[:200], flush=True)
             body = (ans or "").strip() or "अभी समझा नहीं पाया। थोड़ी देर बाद फिर भेजिए।"
             body = clean_book_text(body)
             tg_send_text(chat_id, body)
@@ -2113,10 +2291,38 @@ def tg_handle(update):
             mime = (f.get("mime_type") or "audio/ogg").split(";")[0]
             if not text:
                 text = "यह आवाज़ संदेश सुनकर उसका हिंदी में जवाब दीजिए।"
-        elif msg.get("photo"):
-            f = msg["photo"][-1]
+        elif msg.get("photo") or (msg.get("document") and str(msg["document"].get("mime_type") or "").startswith("image/")):
+            if msg.get("photo"):
+                f = msg["photo"][-1]
+                mime = "image/jpeg"
+            else:
+                f = msg["document"]
+                mime = str(f.get("mime_type") or "image/jpeg")
             media = tg_download(f.get("file_id"))
-            mime = "image/jpeg"
+            caption = (msg.get("caption") or "").strip()
+            if media:
+                ptext, ppath, pkind = photo_tools(chat_id, media, caption)
+                if ptext:
+                    tg_send_text(chat_id, ptext)
+                    if ppath and os.path.exists(ppath):
+                        try:
+                            if pkind == "pdf":
+                                with open(ppath, "rb") as fh:
+                                    tg_call("sendDocument", {"chat_id": chat_id, "caption": "फ़ाइल तैयार"},
+                                            files={"document": (os.path.basename(ppath), fh, "application/pdf")}, timeout=300)
+                            else:
+                                with open(ppath, "rb") as fh:
+                                    tg_call("sendPhoto", {"chat_id": chat_id, "caption": "फ़ोटो तैयार"},
+                                            files={"photo": (os.path.basename(ppath), fh, "image/jpeg")}, timeout=300)
+                        except Exception as e:
+                            print("photo send error", repr(e)[:200], flush=True)
+                    tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
+                    vp = make_voice(ptext)
+                    if vp:
+                        tg_send_voice(chat_id, vp)
+                    return
+            if caption and not text:
+                text = caption
             if not text:
                 text = "इस तस्वीर में जो लिखा है उसे पढ़कर बताइए और जवाब दीजिए।"
         elif msg.get("document"):

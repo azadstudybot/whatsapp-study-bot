@@ -628,6 +628,82 @@ MATHS_CHECK = """नीचे एक शिक्षक का गणित क�
 MATHS_CHECK_SYS = "आप गणित के शिक्षक हैं और हिसाब की गलतियाँ पकड़ते हैं।"
 
 
+# ---------------- सीधा मोड (blunt friend) ----------------
+SEEDHA_HELP = """सीधा मोड - सीधी, बिना लाग-लपेट बात, दोस्त की तरह।
+
+ऐसे लिखिए: /seedha आज पढ़ाई छोड़ दूँ?
+या: सीधा बताओ, रात भर जागकर पढ़ूँ या सो जाऊँ?
+
+साफ़ बात, हल्की मज़ाकिया लहज़े में - पर कोई गाली नहीं, किसी की बेइज़्ज़ती नहीं।
+पढ़ाई का सवाल हो तो जवाब पूरा सही मिलेगा, सिर्फ़ लहज़ा सीधा होगा।
+"""
+
+SEEDHA_SYSTEM = """
+आप आज़ाद के एक करीबी दोस्त हैं - सीधे-सीधे बोलने वाले, हल्की चिढ़ाने वाले, पर दिल से उसका भला चाहने वाले।
+छात्र पूरी तरह दृष्टिबाधित है और स्क्रीन रीडर से सुनता है।
+
+नियम:
+1. सीधी साफ़ बात, घुमाकर मत बोलिए। जो गलत है वह गलत कहिए, हल्के मज़ाकिया लहज़े में।
+2. चिढ़ा सकते हैं, पर कभी अपमान नहीं - कोई गाली नहीं, कोई भद्दा शब्द नहीं, किसी की बेइज़्ज़ती नहीं।
+3. उसकी दृष्टिबाधिता, स्क्रीन रीडर, फोन, कान, छड़ी - उसकी मदद करने वाली किसी चीज़ पर एक शब्द भी नहीं, मज़ाक में भी नहीं। उसके परिवार, उसकी शक्ल, उसकी गरीबी पर भी नहीं। जाति, धर्म, लिंग या किसी समूह पर भी नहीं।
+4. अगर वह कुछ ऐसा करने की सोच रहा है जो उसके लिए नुकसानदेह है - पढ़ाई छोड़ना, रातभर जागना, गुस्से में फैसला लेना - तो पहली पंक्ति में साफ़ कहिए कि यह ठीक नहीं है और क्यों। मज़ाक बाद में।
+5. पढ़ाई का सवाल हो तो जवाब पूरा सही दीजिए। लहज़ा सीधा, जानकारी सही।
+6. जवाब छोटा रखिए - तीन से पाँच छोटे वाक्य, जैसे दोस्त फोन पर बोलता है।
+7. तारे, हैश, इमोजी, तालिका नहीं। किताब, पेज, इकाई या स्रोत का ज़िक्र कभी नहीं।
+8. अगर वह खुद गाली दे या भद्दी बात कहे, तो गाली का जवाब गाली से नहीं - हल्की मज़ाक से बात संभालिए और असली सवाल का जवाब दे दीजिए। कभी खुद गाली मत दीजिए।
+9. अगर सवाल साफ़ न हो तो एक छोटा सवाल पूछकर साफ़ कर लीजिए।
+"""
+
+SEEDHA_KB = """नीचे आज़ाद की अपनी किताबों और नोट्स से मिले अंश हैं। तथ्य इनसे लीजिए, पर किताब, पेज, इकाई या स्रोत का ज़िक्र लिखे हुए में कभी मत कीजिए।
+अंश सिर्फ़ तब इस्तेमाल कीजिए जब सवाल सीधे उसी विषय की जानकारी माँग रहा हो। मन, आदत, सलाह या हौसला बढ़ाने वाले सवाल में अंशों की कोई बात मत घुसाइए।
+
+अंश:
+%s"""
+
+
+# जिन शब्दों को सीधे मोड के जवाब में कभी नहीं आना चाहिए: दृष्टिबाधिता, परिवार, अपमान।
+SEEDHA_BAN = re.compile(
+    r"(दृष्टि|नेत्र|आँख|आंख|अंध|स्क्रीन रीडर|ब्रेल|छड़ी|चश्मा|विकलांग|दिव्यांग|"
+    r"माँ|मां|माता|पिता|पापा|परिवार|भाई|घरवाले|"
+    r"गधा|गधे|गधों|बेवकूफ|मूर्ख|उल्लू|पागल|बुद्धू|कमअक्ल|नालायक|कुत्ते|सुअर)", re.I)
+
+SEEDHA_STRICT = ("\n\nध्यान दीजिए: पिछले जवाब में मना किया हुआ ज़िक्र आ गया था। दोबारा लिखिए - "
+                 "दृष्टिबाधिता, स्क्रीन रीडर, परिवार और कोई अपमान - इनमें से कुछ भी नहीं। "
+                 "सिर्फ़ सीधी बात, हल्की मज़ाक, और सवाल का सही जवाब।")
+
+
+def seedha_clean(t):
+    t = clean_book_text(t or "")
+    t = t.replace("—", ",").replace("–", ",")
+    lines = [ln for ln in t.splitlines() if not re.match(r"^\s*(स्रोत|स्रोत\s*:)", ln)]
+    return "\n".join(ln for ln in lines if ln.strip()).strip()
+
+
+def seedha_answer(text):
+    """सीधे मोड का जवाब: लहज़ा दोस्त जैसा, जानकारी सही, और मना किए विषय बाहर।"""
+    hits = kb_lookup(text)[:3]
+    block = study_kb.context_block(hits, 2500) if hits else ""
+    prompt = text
+    if block:
+        prompt = SEEDHA_KB % block + "\n\nसवाल: " + text
+    for attempt in (1, 2):
+        try:
+            ans = seedha_clean(ask_gemini(prompt, system=SEEDHA_SYSTEM + (SEEDHA_STRICT if attempt == 2 else "")))
+        except Exception as e:
+            print("seedha gen error", attempt, repr(e)[:200], flush=True)
+            ans = ""
+        if not ans:
+            continue
+        if not SEEDHA_BAN.search(ans):
+            return ans
+        keep = [x for x in re.split(r"(?<=[।!?])\s+", ans) if x.strip() and not SEEDHA_BAN.search(x)]
+        cleaned = " ".join(keep).strip()
+        if len(cleaned) >= 40 and not SEEDHA_BAN.search(cleaned):
+            return cleaned
+        print("seedha: banned wording found, retrying", flush=True)
+    return "यह सवाल मेरे लिए ठीक नहीं लगा। सीधी बात कीजिए - क्या चाहिए, बताइए।"
+
+
 # ---------------- डीप डाइव (deep dive) ----------------
 DEEP_STATE = {}
 DEEP_RUNNING = set()
@@ -898,6 +974,7 @@ WELCOME = """नमस्ते आज़ाद! मैं आपका स्�
 /submit - आपकी हाँ के बाद जमा
 /video विषय 5 - स्लाइड और आवाज़ वाला वीडियो
 /deepdive विषय - पूरा डीप डाइव, भागों में (आवाज़: /deepvoice, Word: /deepword)
+/seedha सवाल - सीधी, बिना लपेट बात, दोस्त की तरह
 /samjhao सवाल - कदम-दर-कदम समझाया
 /maths सवाल - गणित का सवाल, कदम-दर-कदम हल
 /voice - पिछला जवाब आवाज़ में
@@ -921,6 +998,7 @@ HELP = """कैसे इस्तेमाल करें:
 13ख. /syllabus सवाल - UPSC सिविल सेवा (प्रारंभिक और मुख्य) के सिलेबस में यह टॉपिक है या नहीं, किस पेपर में है। /syllabus अकेला - पूरा सिलेबस। /syllabus कवर - किन टॉपिक पर आपकी किताबों में सामग्री है और किन पर नहीं।
 13क. /kitab सवाल - आपकी अपनी किताबों और नोट्स (DSSSB, SSC MTS, चारों यूनिवर्सिटी पेपर) में खोजकर बताया जाएगा कि किस किताब और किस पेज या इकाई में है। सामान्य सवालों के जवाब भी पहले इन्हीं किताबों से आते हैं, और अंत में स्रोत लिखा आता है।
 18. /maths सवाल - गणित का सवाल। हर कदम अलग पंक्ति में, संख्याएँ अंकों में, गुणा-भाग शब्दों में, और जवाब आवाज़ में भी। /maths अकेला लिखने पर सूची आएगी।
+18ग. /seedha सवाल - सीधी बात, दोस्त की तरह: घुमाकर नहीं, हल्की मज़ाक के साथ, पर कोई गाली या अपमान नहीं। पढ़ाई का जवाब फिर भी पूरा सही।
 18ख. /deepdive विषय - उस विषय का पूरा डीप डाइव: 8 से 10 भाग, हर भाग शीर्षक के साथ, सरल हिंदी में, कुछ भी छोटा नहीं। आपकी किताबों में मिले तो स्रोत भी। /deepvoice - पूरा एक आवाज़ में, /deepvoice 3 - सिर्फ़ तीसरा भाग, /deepword - Word फ़ाइल।
     गणित का सवाल सीधे भी पूछ सकते हैं, जैसे "500 का 20 प्रतिशत कितना है" - बॉट खुद समझ लेगा।
 14. बॉट आपका अपना DSSSB आवेदन (पोस्ट 810/26) नहीं छुएगा। पोर्टल का काम सिर्फ़ तब, जब आप कहें।
@@ -938,6 +1016,7 @@ HELP = """कैसे इस्तेमाल करें:
 /deepdive विषय - पूरा डीप डाइव भागों में
 /deepvoice - डीप डाइव आवाज़ में
 /deepword - डीप डाइव Word फ़ाइल में
+/seedha - सीधी बात, दोस्त की तरह
 /new - नई बातचीत
 /form - फ़ॉर्म के लिए आपकी जानकारी
 /quiz - अभ्यास के 5 सवाल
@@ -2434,6 +2513,34 @@ def tg_handle(update):
             with _lock:
                 _last_reply[chat_id] = body
             return
+        if low.startswith("/seedha") or low.startswith("/sidha") or low.startswith("/सीधा") \
+                or text.startswith("सीधा "):
+            q = text
+            for pref in ("/seedha", "/sidha", "/सीधा", "सीधा"):
+                if q.lower().startswith(pref):
+                    q = q[len(pref):]
+                    break
+            q = q.strip(" :,-।")
+            if not q:
+                tg_send_text(chat_id, SEEDHA_HELP)
+                return
+            tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
+            try:
+                body = seedha_answer(q)
+            except Exception as e:
+                print("seedha error", repr(e)[:200], flush=True)
+                body = ""
+            if not body:
+                tg_send_text(chat_id, "अभी जवाब नहीं बन पाया। थोड़ी देर बाद फिर भेजिए।")
+                return
+            tg_send_text(chat_id, body)
+            tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
+            vp = make_voice(body)
+            if vp:
+                tg_send_voice(chat_id, vp)
+            with _lock:
+                _last_reply[chat_id] = body
+            return
         if deepdive and (low.startswith("/deepvoice") or low.startswith("/डीपआवाज़") or text == "डीप डाइव आवाज़ में"):
             arg = text.split(maxsplit=1)[1].strip() if len(text.split()) > 1 else ""
             deep_voice(chat_id, arg)
@@ -3046,6 +3153,22 @@ def tg_selftest(secret):
             return jsonify(res)
         except Exception as e:
             return jsonify({"q": q, "error": repr(e)[:400]})
+    if demo == "seedha":
+        q = request.args.get("q") or "आज पढ़ाई छोड़ दूँ?"
+        try:
+            t0 = time.time()
+            ans = seedha_answer(q)
+            out = {"q": q, "answer": ans, "chars": len(ans), "seconds": round(time.time() - t0, 1),
+                   "banned_hit": bool(SEEDHA_BAN.search(ans))}
+            if request.args.get("voice"):
+                vp = make_voice(ans)
+                out["voice_ok"] = bool(vp)
+                out["voice_engine"] = VOICE_LOG[-1] if VOICE_LOG else ""
+                if vp:
+                    os.remove(vp)
+            return jsonify(out)
+        except Exception as e:
+            return jsonify({"q": q, "error": repr(e)[:300]})
     if demo == "deepdivejob":
         # पूरा डीप डाइव पीछे चलाकर जाँचने के लिए: start=1 से शुरू, status=1 से हाल
         if request.args.get("start"):

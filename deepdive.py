@@ -87,6 +87,7 @@ def clean(t):
     t = re.sub(r"^[ \t]*[-*•][ \t]+", "", t, flags=re.M)
     t = re.sub(r"[*#`|<>{}~^\\]", " ", t)
     t = re.sub(r"[ \t]+", " ", t)
+    t = t.replace("—", ",").replace("–", ",")
     lines = [ln.strip() for ln in t.splitlines()]
     lines = [ln for ln in lines if not re.match(r"^\s*(स्रोत|स्रोत\s*:|Source)\b", ln)]
     out = []

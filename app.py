@@ -155,7 +155,8 @@ def clean_text(t):
 
 def _model_order():
     order = [_model_ok["name"]] + [m for m in MODEL_CANDIDATES if m != _model_ok["name"]]
-    for extra in ("gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-2.5-flash"):
+    for extra in ("gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-flash-lite-latest",
+                  "gemini-3.1-flash-lite", "gemini-flash-latest", "gemini-2.5-flash"):
         if extra not in order:
             order.append(extra)
     return order

@@ -244,7 +244,7 @@ def answer(clients, models, query, kb_block=None, want_news=None):
     res = research(query, want_news)
     prompt, sys_rule = build_prompt(query, res, kb_block)
     last = None
-    for cl in clients:
+    for ci, cl in enumerate(clients, 1):
         for model in models:
             try:
                 from google.genai import types as _t
@@ -254,6 +254,7 @@ def answer(clients, models, query, kb_block=None, want_news=None):
                                                     max_output_tokens=2600))
                 text = strip_sources((r.text or "").strip())
                 if text:
+                    print("live answer served by key%d model %s" % (ci, model), flush=True)
                     return {"ok": True, "text": text, "date": today_ist(),
                             "model": model, "current": res["current"],
                             "found": bool(res["news"] or res["wiki"])}

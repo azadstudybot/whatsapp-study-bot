@@ -741,9 +741,11 @@ def deep_dive(chat_id, topic):
     DEEP_STATE[chat_id] = {"topic": topic, "parts": parts, "text": full, "at": time.time()}
     missing = n - len(parts)
     tail = "" if not missing else "\n%d भाग नहीं बन पाए।" % missing
-    tg_send_text(chat_id, ("डीप डाइव पूरा - %s\nकुल %d भाग, लगभग %d शब्द।%s\n\n"
+    words = deepdive.word_count(full)
+    mins = max(1, int(round(words / 140.0)))
+    tg_send_text(chat_id, ("डीप डाइव पूरा - %s\nकुल %d भाग, लगभग %d शब्द - आवाज़ में लगभग %d मिनट।%s\n\n"
                            "आवाज़ में सुनने के लिए: /deepvoice\nसिर्फ़ एक भाग: /deepvoice 3\n"
-                           "Word फ़ाइल: /deepword") % (topic, len(parts), deepdive.word_count(full), tail))
+                           "Word फ़ाइल: /deepword") % (topic, len(parts), words, mins, tail))
 
 
 def concat_audio(paths):
@@ -798,18 +800,19 @@ def deep_voice(chat_id, arg):
         tg_send_text(chat_id, "आवाज़ के लिए पाठ नहीं मिला।")
         return
     trimmed = False
-    if len(chunks) > 24:
-        chunks = chunks[:24]
+    if len(chunks) > 40:
+        chunks = chunks[:40]
         trimmed = True
     tg_send_text(chat_id, "आवाज़ बन रही है - %d हिस्से। कुछ मिनट लगेंगे, बनकर एक साथ आएगी।%s" % (
-        len(chunks), " पूरी आवाज़ बहुत लंबी थी, इसलिए शुरुआती 24 हिस्से बना रहा हूँ।" if trimmed else ""))
+        len(chunks), " पूरी आवाज़ बहुत लंबी थी, इसलिए शुरुआती 40 हिस्से बना रहा हूँ।" if trimmed else ""))
     oggs = []
     for i, c in enumerate(chunks, 1):
         p = make_voice(c, limit=len(c) + 20)
         if p:
             oggs.append(p)
-        if i % 4 == 0:
+        if i % 8 == 0:
             tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
+            tg_send_text(chat_id, "आवाज़ बन रही है - %d/%d हिस्से तैयार।" % (i, len(chunks)))
     if not oggs:
         tg_send_text(chat_id, "माफ़ कीजिए, आवाज़ नहीं बन पाई। फिर से /deepvoice भेजिए।")
         return

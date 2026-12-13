@@ -1,4 +1,5 @@
 import base64
+import contextvars
 import datetime
 import hmac
 import io
@@ -40,6 +41,12 @@ try:
 except Exception as _dd_err:
     deepdive = None
     print("deepdive import failed", repr(_dd_err)[:200], flush=True)
+
+try:
+    import dil
+except Exception as _dil_err:
+    dil = None
+    print("dil import failed", repr(_dil_err)[:200], flush=True)
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 19 * 1024 * 1024
@@ -975,6 +982,8 @@ WELCOME = """नमस्ते आज़ाद! मैं आपका स्�
 /video विषय 5 - स्लाइड और आवाज़ वाला वीडियो
 /deepdive विषय - पूरा डीप डाइव, भागों में (आवाज़: /deepvoice, Word: /deepword)
 /seedha सवाल - सीधी, बिना लपेट बात, दोस्त की तरह
+/dil - दिल से बात, अपनेपन के साथ (आवाज़ में भी)
+/aawaz 1 - आवाज़ बदलिए (1, 2 या 3)
 /samjhao सवाल - कदम-दर-कदम समझाया
 /maths सवाल - गणित का सवाल, कदम-दर-कदम हल
 /voice - पिछला जवाब आवाज़ में
@@ -999,6 +1008,8 @@ HELP = """कैसे इस्तेमाल करें:
 13क. /kitab सवाल - आपकी अपनी किताबों और नोट्स (DSSSB, SSC MTS, चारों यूनिवर्सिटी पेपर) में खोजकर बताया जाएगा कि किस किताब और किस पेज या इकाई में है। सामान्य सवालों के जवाब भी पहले इन्हीं किताबों से आते हैं, और अंत में स्रोत लिखा आता है।
 18. /maths सवाल - गणित का सवाल। हर कदम अलग पंक्ति में, संख्याएँ अंकों में, गुणा-भाग शब्दों में, और जवाब आवाज़ में भी। /maths अकेला लिखने पर सूची आएगी।
 18ग. /seedha सवाल - सीधी बात, दोस्त की तरह: घुमाकर नहीं, हल्की मज़ाक के साथ, पर कोई गाली या अपमान नहीं। पढ़ाई का जवाब फिर भी पूरा सही।
+18घ. /dil - दिल से बात, अपनेपन के साथ: आज दिन कैसा रहा, मन कैसा है, हौसला। जवाब छोटा, गर्म और आवाज़ में भी। /dil बंद से मोड बंद। यह बॉट है, यह कभी नहीं कहेगा कि वह इंसान है या आपसे मिलने आएगा।
+18ङ. /aawaz - आवाज़ चुनिए। 1 पुरुष शिक्षक की गहरी आवाज़, 2 महिला शिक्षक की साफ़ आवाज़, 3 नरम जवान आवाज़ (दिल मोड के लिए)। जो आवाज़ चुनेंगे, वही हर आवाज़ वाले जवाब में चलेगी। /aawaz अकेला लिखने पर तीनों की सूची और अभी चालू आवाज़।
 18ख. /deepdive विषय - उस विषय का पूरा डीप डाइव: 8 से 10 भाग, हर भाग शीर्षक के साथ, सरल हिंदी में, कुछ भी छोटा नहीं। आपकी किताबों में मिले तो स्रोत भी। /deepvoice - पूरा एक आवाज़ में, /deepvoice 3 - सिर्फ़ तीसरा भाग, /deepword - Word फ़ाइल।
     गणित का सवाल सीधे भी पूछ सकते हैं, जैसे "500 का 20 प्रतिशत कितना है" - बॉट खुद समझ लेगा।
 14. बॉट आपका अपना DSSSB आवेदन (पोस्ट 810/26) नहीं छुएगा। पोर्टल का काम सिर्फ़ तब, जब आप कहें।
@@ -1017,6 +1028,8 @@ HELP = """कैसे इस्तेमाल करें:
 /deepvoice - डीप डाइव आवाज़ में
 /deepword - डीप डाइव Word फ़ाइल में
 /seedha - सीधी बात, दोस्त की तरह
+/dil - दिल से बात, अपनेपन के साथ
+/aawaz - आवाज़ चुनिए (1, 2 या 3)
 /new - नई बातचीत
 /form - फ़ॉर्म के लिए आपकी जानकारी
 /quiz - अभ्यास के 5 सवाल
@@ -1036,6 +1049,8 @@ _kb_cleared = set()
 _sessions = {}
 _last_reply = {}
 _tg_seen = OrderedDict()
+DIL_STATE = {}
+DIL_HISTORY_MAX = 8
 
 
 def tg_call(method, params=None, files=None, timeout=90):
@@ -1102,24 +1117,44 @@ def _ffmpeg():
     return imageio_ffmpeg.get_ffmpeg_exe()
 
 
-def gemini_tts_wav(text):
+def gemini_tts_wav(text, voice=None):
     """Gemini TTS -> 24 kHz mono WAV. Returns path or None."""
     url = ("https://generativelanguage.googleapis.com/v1beta/models/" + TTS_MODEL +
            ":generateContent?key=" + GEMINI_KEY)
-    body = {
-        "contents": [{"parts": [{"text": text}]}],
-        "generationConfig": {
-            "responseModalities": ["AUDIO"],
-            "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": TTS_VOICE}}},
-        },
-    }
-    try:
-        r = requests.post(url, json=body, timeout=120)
-        if r.status_code != 200:
-            _diag["tts_http"] = "%s %s" % (r.status_code, r.text[:300])
-            print("tts http", r.status_code, r.text[:300], flush=True)
+    names = [voice or TTS_VOICE]
+    if names[0] != TTS_VOICE:
+        # चुनी हुई आवाज़ का नाम न चले तो सामान्य आवाज़ से बना दीजिए, आवाज़ खाली न रहे।
+        names.append(TTS_VOICE)
+    part = None
+    for name in names:
+        body = {
+            "contents": [{"parts": [{"text": text}]}],
+            "generationConfig": {
+                "responseModalities": ["AUDIO"],
+                "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": name}}},
+            },
+        }
+        try:
+            r = requests.post(url, json=body, timeout=120)
+        except Exception as e:
+            _diag["tts_exc"] = repr(e)[:300]
+            print("tts error", repr(e)[:300], flush=True)
             return None
-        part = r.json()["candidates"][0]["content"]["parts"][0]
+        if r.status_code == 200:
+            try:
+                part = r.json()["candidates"][0]["content"]["parts"][0]
+                break
+            except Exception as e:
+                _diag["tts_exc"] = repr(e)[:300]
+                print("tts parse error", repr(e)[:300], flush=True)
+                return None
+        _diag["tts_http"] = "%s %s %s" % (name, r.status_code, r.text[:300])
+        print("tts http", name, r.status_code, r.text[:300], flush=True)
+        if r.status_code != 400:
+            return None
+    if not part:
+        return None
+    try:
         inline = part["inlineData"]
         data = base64.b64decode(inline["data"])
         rate = 24000
@@ -1174,7 +1209,7 @@ def to_ogg(src):
 VOICE_LOG = []
 
 
-def make_voice(text, limit=700, engine=None, gemini_retries=0):
+def make_voice(text, limit=700, engine=None, gemini_retries=0, voice=None):
     """आवाज़ बनाइए। engine="gemini" तो सिर्फ़ Gemini की अच्छी आवाज़ (कुछ देर दोबारा कोशिश),
     engine="gtts" तो सिर्फ़ gTTS; None तो पहले Gemini, न बने तो gTTS।"""
     clean = re.sub(r"\[[^\]]*\]", " ", text or "")
@@ -1187,7 +1222,7 @@ def make_voice(text, limit=700, engine=None, gemini_retries=0):
     used = "gtts"
     if engine in (None, "gemini"):
         for attempt in range(gemini_retries + 1):
-            src = gemini_tts_wav(clean)
+            src = gemini_tts_wav(clean, voice or picked_voice())
             if src:
                 used = "gemini"
                 break
@@ -1213,6 +1248,105 @@ def tg_send_voice(chat_id, ogg_path):
     except Exception as e:
         print("tg voice error", repr(e)[:200], flush=True)
 
+
+# ---------------- दिल मोड (warm companion) ----------------
+def dil_state(chat_id):
+    st = DIL_STATE.get(chat_id)
+    if not st:
+        st = {"on": False, "history": []}
+        DIL_STATE[chat_id] = st
+    return st
+
+
+def dil_reply(chat_id, text):
+    """दिल मोड का एक जवाब: पहले पाठ, फिर उसी जवाब की आवाज़।"""
+    st = dil_state(chat_id)
+    tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
+    try:
+        body = dil.answer(text, st["history"], ask=ask_gemini)
+    except Exception as e:
+        print("dil error", repr(e)[:200], flush=True)
+        body = ""
+    if not body:
+        tg_send_text(chat_id, "अभी जवाब नहीं बन पाया। थोड़ी देर बाद फिर बोलिए।")
+        return
+    tg_send_text(chat_id, body)
+    tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
+    vp = make_voice(body, limit=900)
+    if vp:
+        tg_send_voice(chat_id, vp)
+    with _lock:
+        st["history"].append({"role": "user", "text": text[:1000]})
+        st["history"].append({"role": "model", "text": body[:2000]})
+        del st["history"][:-2 * DIL_HISTORY_MAX]
+        _last_reply[chat_id] = body
+
+
+# ---------------- आवाज़ चुनना (/aawaz) ----------------
+# तीन साफ़ अलग आवाज़ें: पुरुष शिक्षक, महिला शिक्षक, और दिल मोड के लिए नरम-जवान आवाज़।
+VOICE_OPTIONS = [
+    ("1", "Charon", "पुरुष शिक्षक की गहरी, गंभीर आवाज़"),
+    ("2", "Kore", "महिला शिक्षक की साफ़, स्थिर आवाज़"),
+    ("3", "Leda", "नरम, जवान आवाज़ - दिल मोड के लिए"),
+]
+VOICE_DEFAULT = "Kore"
+VOICE_DIL = "Leda"
+VOICE_FILE = "/tmp/voice_choice.json"
+VOICE_PICK = {}
+_voice_lock = threading.Lock()
+_VOICE_CHAT = contextvars.ContextVar("voice_chat", default=None)
+
+
+def _voice_load():
+    global VOICE_PICK
+    try:
+        with open(VOICE_FILE) as f:
+            data = json.load(f)
+        if isinstance(data, dict):
+            VOICE_PICK = {str(k): str(v) for k, v in data.items() if str(v) in ("1", "2", "3")}
+    except Exception:
+        VOICE_PICK = {}
+
+
+def _voice_save():
+    try:
+        with open(VOICE_FILE, "w") as f:
+            json.dump(VOICE_PICK, f)
+    except Exception as e:
+        print("voice save error", repr(e)[:150], flush=True)
+
+
+def voice_name(pick):
+    for key, name, _lbl in VOICE_OPTIONS:
+        if key == pick:
+            return name
+    return VOICE_DEFAULT
+
+
+def voice_label(pick):
+    for key, _name, lbl in VOICE_OPTIONS:
+        if key == pick:
+            return lbl
+    return ""
+
+
+def picked_voice(chat_id=None):
+    """किस आवाज़ में बोलना है: उसकी चुनी हुई, वरना दिल मोड में नरम आवाज़, वरना सामान्य।"""
+    if chat_id is None:
+        chat_id = _VOICE_CHAT.get()
+    if chat_id is not None:
+        pick = VOICE_PICK.get(str(chat_id))
+        if pick:
+            return voice_name(pick)
+        try:
+            if dil_state(chat_id)["on"]:
+                return VOICE_DIL
+        except Exception:
+            pass
+    return VOICE_DEFAULT
+
+
+_voice_load()
 
 
 QUIZ_STATE = {}
@@ -1346,6 +1480,7 @@ def _rem_loop():
                 chat_id = r.get("chat_id")
                 if not chat_id:
                     continue
+                _VOICE_CHAT.set(chat_id)
                 msg = "याद दिलाना: " + str(r.get("text", ""))
                 tg_send_text(chat_id, msg)
                 tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
@@ -2408,6 +2543,7 @@ def tg_handle(update):
         chat_id = chat.get("id")
         if not chat_id:
             return
+        _VOICE_CHAT.set(chat_id)
         text = (msg.get("text") or "").strip()
         low = text.lower()
 
@@ -2415,6 +2551,7 @@ def tg_handle(update):
             with _lock:
                 _sessions.pop(chat_id, None)
                 _last_reply.pop(chat_id, None)
+                DIL_STATE.pop(chat_id, None)
             tg_send_text(chat_id, WELCOME)
             return
         if low.startswith("/help") or text == "मदद":
@@ -2424,6 +2561,7 @@ def tg_handle(update):
             with _lock:
                 _sessions.pop(chat_id, None)
                 _last_reply.pop(chat_id, None)
+                DIL_STATE.pop(chat_id, None)
             tg_send_text(chat_id, "नई बातचीत शुरू हो गई। अब अपना सवाल पूछिए।")
             return
         if low.startswith("/form") or text in ("फ़ॉर्म सहायक", "फॉर्म सहायक"):
@@ -2512,6 +2650,59 @@ def tg_handle(update):
                 tg_send_voice(chat_id, vp)
             with _lock:
                 _last_reply[chat_id] = body
+            return
+        if low.startswith("/aawaz") or low.startswith("/awaaz") or low.startswith("/आवाज़") \
+                or low.startswith("/avaj") or text.startswith("आवाज़ बदल"):
+            arg = text
+            for pref in ("/aawaz", "/awaaz", "/आवाज़", "/avaj", "आवाज़ बदल"):
+                if arg.lower().startswith(pref):
+                    arg = arg[len(pref):]
+                    break
+            arg = arg.strip(" :,-।")
+            if arg in ("1", "2", "3"):
+                with _voice_lock:
+                    VOICE_PICK[str(chat_id)] = arg
+                    _voice_save()
+                body = "ठीक है, अब आवाज़ %s चालू है - %s।" % (arg, voice_label(arg))
+                tg_send_text(chat_id, body)
+                tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
+                vp = make_voice("नमस्ते आज़ाद। यह मेरी नई आवाज़ है। अब आगे जो भी सुनाऊँगा, इसी आवाज़ में सुनाऊँगा।", limit=400)
+                if vp:
+                    tg_send_voice(chat_id, vp)
+                return
+            pick = VOICE_PICK.get(str(chat_id))
+            lines = ["आवाज़ चुनिए - यही आवाज़ हर आवाज़ वाले जवाब में चलेगी।", ""]
+            for key, name, lbl in VOICE_OPTIONS:
+                now = ""
+                if pick == key:
+                    now = "  - अभी चालू"
+                elif not pick and name == VOICE_DEFAULT:
+                    now = "  - अभी चालू (सामान्य)"
+                lines.append("%s. %s%s" % (key, lbl, now))
+            lines.append("")
+            lines.append("बदलने के लिए: /aawaz 1 या /aawaz 2 या /aawaz 3")
+            tg_send_text(chat_id, "\n".join(lines))
+            return
+        if dil and (low.startswith("/dil") or low.startswith("/दिल") or text.startswith("दिल मोड")):
+            q = text
+            for pref in ("/dil", "/दिल", "दिल मोड"):
+                if q.lower().startswith(pref):
+                    q = q[len(pref):]
+                    break
+            q = q.strip(" :,-।")
+            st = dil_state(chat_id)
+            if q.lower() in ("बंद", "band", "off", "stop", "बंद करो"):
+                st["on"] = False
+                st["history"] = []
+                tg_send_text(chat_id, "ठीक है, दिल मोड बंद। जब मन करे, /dil लिखिए - मैं यहीं हूँ।")
+                return
+            if not q:
+                st["on"] = True
+                st["history"] = []
+                tg_send_text(chat_id, dil.HELP)
+                return
+            st["on"] = True
+            dil_reply(chat_id, q)
             return
         if low.startswith("/seedha") or low.startswith("/sidha") or low.startswith("/सीधा") \
                 or text.startswith("सीधा "):
@@ -2924,6 +3115,10 @@ def tg_handle(update):
             tg_send_text(chat_id, "\n\n".join(lines))
             return
 
+        if dil and media is None and not text.startswith("/") and dil_state(chat_id)["on"]:
+            dil_reply(chat_id, text)
+            return
+
         tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
         quick = None
         try:
@@ -3002,7 +3197,8 @@ def health():
                     break
     except Exception:
         rss = 0
-    return "ok maths-1 deep-%d kb-%d syl-%d rss-%dmb" % (1 if deepdive else 0, kb_n, syl_n, rss), 200
+    return "ok maths-1 deep-%d kb-%d syl-%d dil-%d awz-%d rss-%dmb" % (1 if deepdive else 0, kb_n, syl_n,
+                                                                      1 if dil else 0, len(VOICE_OPTIONS), rss), 200
 
 
 @app.route("/tg/<secret>", methods=["POST"])
@@ -3162,6 +3358,41 @@ def tg_selftest(secret):
             return jsonify(res)
         except Exception as e:
             return jsonify({"q": q, "error": repr(e)[:400]})
+    if demo == "aawaz":
+        out = {"options": [{"pick": k, "voice": n, "label": lbl} for k, n, lbl in VOICE_OPTIONS],
+               "default": VOICE_DEFAULT, "dil_default": VOICE_DIL, "picked": dict(VOICE_PICK),
+               "current": picked_voice(), "probe": {}}
+        if request.args.get("probe"):
+            for key, name, _lbl in VOICE_OPTIONS:
+                t0 = time.time()
+                p = gemini_tts_wav("नमस्ते आज़ाद। यह आवाज़ जाँच है।", name)
+                out["probe"][name] = {"ok": bool(p), "bytes": os.path.getsize(p) if p else 0,
+                                      "seconds": round(time.time() - t0, 1)}
+                if p:
+                    os.remove(p)
+            out["diag"] = dict(_diag)
+        return jsonify(out)
+    if demo == "dil":
+        q = request.args.get("q") or "नमस्ते, कैसे हो?"
+        try:
+            t0 = time.time()
+            ans = dil.answer(q, [], ask=ask_gemini) if dil else ""
+            out = {"q": q, "answer": ans, "chars": len(ans), "seconds": round(time.time() - t0, 1),
+                   "bot_said": any(w in ans.lower() for w in dil.BOT_WORDS) if dil else False,
+                   "sex_guard": bool(dil.SEX_Q.search(q)) if dil else False,
+                   "real_q": bool(dil.REAL_Q.search(q)) if dil else False,
+                   "meet_q": bool(dil.MEET_Q.search(q)) if dil else False}
+            if request.args.get("voice"):
+                t1 = time.time()
+                vp = make_voice(ans, limit=900, voice=voice_name(request.args.get("pick")) if request.args.get("pick") else None)
+                out["voice_ok"] = bool(vp)
+                out["voice_engine"] = VOICE_LOG[-1] if VOICE_LOG else ""
+                out["voice_seconds"] = round(time.time() - t1, 1)
+                if vp:
+                    os.remove(vp)
+            return jsonify(out)
+        except Exception as e:
+            return jsonify({"q": q, "error": repr(e)[:300]})
     if demo == "seedha":
         q = request.args.get("q") or "आज पढ़ाई छोड़ दूँ?"
         try:

@@ -1569,6 +1569,9 @@ def _rem_loop():
                 if not chat_id:
                     continue
                 _VOICE_CHAT.set(chat_id)
+        if _CA.get("chat") != chat_id:
+            _CA["chat"] = chat_id
+            _ca_save()
                 msg = "याद दिलाना: " + str(r.get("text", ""))
                 tg_send_text(chat_id, msg)
                 tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
@@ -2622,6 +2625,81 @@ def photo_tools(chat_id, data, caption):
 
 
 
+DAILY_CA_HOUR = int(os.environ.get("DAILY_CA_HOUR", "8"))
+CA_FILE = os.environ.get("CA_FILE", "/app/daily_ca.json")
+_CA = {"date": "", "text": "", "chat": None, "sent_date": ""}
+
+
+def _ca_load():
+    try:
+        with open(CA_FILE) as f:
+            d = json.load(f)
+        if isinstance(d, dict):
+            for k in ("date", "text", "chat", "sent_date"):
+                if k in d:
+                    _CA[k] = d[k]
+    except Exception:
+        pass
+
+
+def _ca_save():
+    try:
+        with open(CA_FILE, "w") as f:
+            json.dump(_CA, f, ensure_ascii=False)
+    except Exception as e:
+        print("ca save error", repr(e)[:120], flush=True)
+
+
+def _ist_now():
+    return datetime.datetime.utcnow() + datetime.timedelta(hours=5, minutes=30)
+
+
+def daily_ca(force=False):
+    """आज का करेंट अफेयर्स - दिन में एक बार तैयार, फिर वही दोहराया जाता है।"""
+    today = _ist_now().strftime("%d-%m-%Y")
+    if not force and _CA.get("date") == today and _CA.get("text"):
+        return _CA["text"]
+    if not live:
+        return ""
+    text = ""
+    try:
+        res = live.answer([c for c, _ in _clients()], LIVE_MODELS,
+                          "आज के मुख्य करेंट अफेयर्स और दिन की बड़ी खबरें", want_news=True)
+        if res.get("ok"):
+            text = live.format_reply(res)
+    except Exception as e:
+        print("daily ca error", repr(e)[:150], flush=True)
+    if text:
+        _CA["date"] = today
+        _CA["text"] = text
+        _ca_save()
+    return text
+
+
+def ca_thread():
+    """रोज़ सुबह करेंट अफेयर्स तैयार करके आज़ाद को भेजिए।"""
+    _ca_load()
+    while True:
+        try:
+            now = _ist_now()
+            today = now.strftime("%d-%m-%Y")
+            if now.hour == DAILY_CA_HOUR and now.minute < 15 and _CA.get("sent_date") != today:
+                text = daily_ca(force=True)
+                chat = _CA.get("chat") or os.environ.get("TELEGRAM_CHAT_ID")
+                if text and chat:
+                    tg_send_text(chat, "आज का करेंट अफेयर्स\n\n" + text)
+                    _CA["sent_date"] = today
+                    _ca_save()
+                    print("daily ca sent", today, flush=True)
+        except Exception as e:
+            print("ca thread error", repr(e)[:150], flush=True)
+        time.sleep(120)
+
+
+if TELEGRAM_TOKEN:
+    threading.Thread(target=ca_thread, daemon=True).start()
+
+
 def tg_handle(update):
     try:
         msg = update.get("message") or update.get("edited_message")
@@ -3165,6 +3243,16 @@ def tg_handle(update):
             tg_send_text(chat_id, "कुछ लिखिए या आवाज़ भेजिए, मैं जवाब दूँगा।")
             return
 
+        if low.startswith("/news") or low.startswith("/ca") or low.startswith("/currentaffairs"):
+            tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
+            txt = daily_ca()
+            if not txt:
+                tg_send_text(chat_id, "आज का करेंट अफेयर्स अभी नहीं बन पाया - थोड़ी देर बाद /news लिखिए।")
+                return
+            tg_send_text(chat_id, "आज का करेंट अफेयर्स\n\n" + txt)
+            with _lock:
+                _last_reply[chat_id] = txt
+            return
         if low.startswith("/live") or low.startswith("/aaj") or text.startswith("ताज़ा जानकारी"):
             q = re.sub(r"^(/live|/aaj|ताज़ा जानकारी)", "", text, flags=re.I).strip(" :,-")
             if not q:

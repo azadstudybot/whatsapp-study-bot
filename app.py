@@ -1066,11 +1066,7 @@ WELCOME = """नमस्ते आज़ाद! मैं आपका स्�
 /pdf विषय - छोटा PDF
 /book विषय 100 - बड़ी किताब
 /continue - अधूरी किताब आगे
-/login dsssb - पोर्टल में लॉगिन
-/otp कोड - लॉगिन का OTP
-/pages - पोर्टल के लिंक
-/fill 3 - उस लिंक का फ़ॉर्म भरें
-/submit - आपकी हाँ के बाद जमा
+फ़ॉर्म भरना है - एक-एक खाने की जानकारी, भरना आप खुद
 /video विषय 5 - स्लाइड और आवाज़ वाला वीडियो
 /deepdive विषय - पूरा डीप डाइव, भागों में (आवाज़: /deepvoice, Word: /deepword)
 /seedha सवाल - सीधी, बिना लपेट बात, दोस्त की तरह
@@ -1106,11 +1102,11 @@ HELP = """कैसे इस्तेमाल करें:
 18ख. /deepdive विषय - उस विषय का पूरा डीप डाइव: 8 से 10 भाग, हर भाग शीर्षक के साथ, सरल हिंदी में, कुछ भी छोटा नहीं। आपकी किताबों में मिले तो स्रोत भी। /deepvoice - पूरा एक आवाज़ में, /deepvoice 3 - सिर्फ़ तीसरा भाग, /deepword - Word फ़ाइल।
     गणित का सवाल सीधे भी पूछ सकते हैं, जैसे "500 का 20 प्रतिशत कितना है" - बॉट खुद समझ लेगा।
 14. बॉट आपका अपना DSSSB आवेदन (पोस्ट 810/26) नहीं छुएगा। पोर्टल का काम सिर्फ़ तब, जब आप कहें।
-15. पोर्टल पर लॉगिन और फ़ॉर्म: /login dsssb, फिर /otp 123456, फिर /pages, /fill 3, और आपकी हाँ के बाद /submit। /logout से सेशन मिटता है।
+15. सरकारी पोर्टल में लॉगिन करके फ़ॉर्म भरने या जमा करने का काम बॉट नहीं करता - वह हिस्सा बंद है। फ़ॉर्म की जानकारी के लिए फ़ॉर्म भरना है लिखिए, बॉट एक-एक खाने की कीमत बताएगा। भरना और जमा करना आप खुद करेंगे।
 16. फ़ोटो के साथ कैप्शन में लिखिए: pdf / 50 kb / 200x230 / print - फ़ोटो का PDF, साइज़ या प्रिंट वाला पेज बन जाएगा।
 17. /form - किसी भी फ़ॉर्म के लिए आपकी पूरी जानकारी एक-एक लाइन में।
     /form dsssb या /form ssc या /form rrb - उस पोर्टल के कदम और हर कदम पर चाहिए दस्तावेज़।
-   असली फ़ॉर्म भरना - किसी पोर्टल में लॉगिन करके भरना - अभी नहीं है। वह आगे आएगा।
+   असली फ़ॉर्म भरना या जमा करना बॉट नहीं करता - किसी सरकारी साइट पर लॉगिन, भरना या सबमिट कभी नहीं। जानकारी बॉट बताता है, भरना आप खुद करेंगे।
 
 सीधे कमांड:
 /start - शुरुआत
@@ -2053,6 +2049,12 @@ def form_plain(chat_id, text):
     if not t:
         return False
     low = t.lower()
+    for pref in ("फ़ॉर्म", "फॉर्म", "form"):
+        if low.startswith(pref):
+            rest = low[len(pref):].strip(" :-")
+            if form_command(chat_id, rest):
+                return True
+            break
     if ("फ़ॉर्म" in t or "फॉर्म" in t or "form" in low) and ("भरन" in t or "भर रह" in t or "भरूँ" in t or "bhar" in low):
         _form_mode[chat_id] = {"setup": False}
         msg = ("ठीक है। जो खाना भरना हो उसका नाम लिखिए - जैसे नाम, पिता का नाम, जन्म तिथि, आधार नंबर, पता, वर्ग, दिव्यांगता, यूडीआईडी, मोबाइल, ईमेल, 10वीं, 12वीं, बैंक। "
@@ -2064,6 +2066,8 @@ def form_plain(chat_id, text):
             tg_send_voice(chat_id, vp)
         return True
     in_mode = bool(_form_mode.get(chat_id))
+    if in_mode and low in ("सूची", "बैकअप", "मिटाओ", "मदद", "सेट"):
+        return form_command(chat_id, low)
     if in_mode and low in ("बंद", "बस", "खत्म", "stop", "band"):
         _form_mode.pop(chat_id, None)
         tg_send_text(chat_id, "फ़ॉर्म मोड बंद।")
@@ -3363,37 +3367,7 @@ def tg_handle(update):
                 VIDEO_LOCK.release()
             return
         if low.startswith("/login") or low.startswith("/otp") or low.startswith("/pages") or low.startswith("/fill") or low.startswith("/submit") or low.startswith("/logout"):
-            if not PORTAL_LOCK.acquire(blocking=False):
-                tg_send_text(chat_id, "पोर्टल का एक काम पहले से चल रहा है। उसके खत्म होने का इंतज़ार कीजिए।")
-                return
-            try:
-                if low.startswith("/login"):
-                    arg = text.split(maxsplit=1)[1].strip().lower() if len(text.split()) > 1 else "dsssb"
-                    if arg not in PORTALS:
-                        tg_send_text(chat_id, "अभी DSSSB, SSC और RRB का लॉगिन है। ऐसे भेजिए: /login dsssb")
-                        return
-                    tg_send_text(chat_id, "%s खोल रहा हूँ..." % PORTALS[arg]["name"])
-                    portal_login(chat_id, arg)
-                elif low.startswith("/otp"):
-                    code = text.split(maxsplit=1)[1].strip() if len(text.split()) > 1 else ""
-                    if not code:
-                        tg_send_text(chat_id, "OTP ऐसे भेजिए: /otp 123456")
-                        return
-                    portal_otp(chat_id, code)
-                elif low.startswith("/pages"):
-                    portal_pages(chat_id)
-                elif low.startswith("/fill"):
-                    num = text.split(maxsplit=1)[1].strip() if len(text.split()) > 1 else ""
-                    portal_fill(chat_id, num)
-                elif low.startswith("/submit"):
-                    portal_submit(chat_id)
-                else:
-                    portal_logout(chat_id)
-            except Exception as e:
-                print("portal handler error", repr(e)[:300], flush=True)
-                tg_send_text(chat_id, "पोर्टल के काम में दिक्कत आई। थोड़ी देर बाद फिर भेजिए।")
-            finally:
-                PORTAL_LOCK.release()
+            tg_send_text(chat_id, "सरकारी पोर्टल में लॉगिन करके फ़ॉर्म भरने या जमा करने वाला हिस्सा बंद कर दिया गया है। मैं किसी सरकारी साइट पर लॉगिन नहीं करता, फ़ॉर्म नहीं भरता और कुछ जमा नहीं करता।\n\nफ़ॉर्म की जानकारी चाहिए तो फ़ॉर्म भरना है लिखिए - मैं एक-एक खाने की कीमत बताऊँगा। भरना और जमा करना आप खुद करेंगे।")
             return
         if low.startswith("/book") or low.startswith("/pdf") or low.startswith("/continue") or low.startswith("/aage"):
             if low.startswith("/continue") or low.startswith("/aage"):

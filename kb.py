@@ -163,6 +163,14 @@ EXPAND_HI = {
     "सतत": ["sustainable"], "वृद्धि": ["growth"], "मुद्रास्फीतिकारी": ["inflationary"],
     "जैविक": ["biological"], "पारिस्थितिकी": ["ecology"], "पारिस्थितिक": ["ecological"],
     "पारिस्थितिकीय": ["ecosystem"], "पारितंत्र": ["ecosystem"], "अपशिष्ट": ["waste"],
+    "ग्लेशियर": ["glacier"], "हिमनद": ["glacier"], "अपरदन": ["erosion"], "अपक्षय": ["weathering"],
+    "अपवाह": ["drainage"], "जलप्रवाह": ["drainage"], "वर्षण": ["precipitation"],
+    "तापमान": ["temperature"], "पवन": ["wind"], "चक्रवात": ["cyclone"], "बाढ़": ["flood"],
+    "सूखा": ["drought"], "जनगणना": ["census"], "नगर": ["urban"], "ग्राम": ["rural"],
+    "बस्ती": ["settlement"], "प्रवासन": ["migration"], "जनघनत्व": ["density"],
+    "लिंगानुपात": ["sex", "ratio"], "परिवहन": ["transport"], "रेल": ["railway"],
+    "सड़क": ["road"], "बंदरगाह": ["port"], "भूकंप": ["earthquake"], "ज्वालामुखी": ["volcano"],
+    "महाद्वीप": ["continent"], "अक्षांश": ["latitude"], "देशांतर": ["longitude"],
 }
 
 

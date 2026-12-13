@@ -2993,7 +2993,16 @@ def health():
         except Exception:
             kb_n = -1
     syl_n = len(upsc.all_topics()) if upsc else 0
-    return "ok maths-1 deep-%d kb-%d syl-%d" % (1 if deepdive else 0, kb_n, syl_n), 200
+    rss = 0
+    try:
+        with open("/proc/self/status") as fh:
+            for line in fh:
+                if line.startswith("VmRSS:"):
+                    rss = int(line.split()[1]) // 1024
+                    break
+    except Exception:
+        rss = 0
+    return "ok maths-1 deep-%d kb-%d syl-%d rss-%dmb" % (1 if deepdive else 0, kb_n, syl_n, rss), 200
 
 
 @app.route("/tg/<secret>", methods=["POST"])

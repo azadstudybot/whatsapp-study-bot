@@ -705,10 +705,8 @@ def deep_dive(chat_id, topic):
         if lab and lab not in srcs:
             srcs.append(lab)
     tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
-    tg_send_text(chat_id, ("डीप डाइव शुरू - %s\n%s\n\nपहले भागों की सूची बना रहा हूँ, फिर हर भाग तैयार होते ही भेजूँगा। "
-                           "कुछ मिनट लगेंगे।") % (
-        topic, ("आपकी सामग्री मिली - " + "; ".join(srcs[:4])) if srcs
-        else "यह विषय आपकी किताबों में सीधा नहीं मिला, सामान्य जानकारी से लिखूँगा।"))
+    tg_send_text(chat_id, ("डीप डाइव शुरू - %s\n\nपहले भागों की सूची बना रहा हूँ, फिर हर भाग तैयार होते हो "
+                           "भेजूँगा। कुछ मिनट लगेंगे।") % topic)
     try:
         titles = deepdive.plan(topic, deep_ask, block, level)
     except Exception as e:
@@ -809,8 +807,20 @@ def deep_voice(chat_id, arg):
     tg_send_text(chat_id, "आवाज़ बन रही है - %d हिस्से। कुछ मिनट लगेंगे, बनकर एक साथ आएगी।%s" % (
         len(chunks), " पूरी आवाज़ बहुत लंबी थी, इसलिए शुरुआती 40 हिस्से बना रहा हूँ।" if trimmed else ""))
     oggs = []
+    voice_mark = len(VOICE_LOG)
+    # पहले छोटी जाँच: Gemini की अच्छी आवाज़ मिल रही है या नहीं। पूरी आवाज़ एक ही आवाज़ में रहे, इसलिए
+    # एक बार तय करके सारे हिस्से उसी आवाज़ से बनते हैं।
+    probe = gemini_tts_wav("जाँच")
+    engine = "gemini" if probe else "gtts"
+    if probe:
+        try:
+            os.remove(probe)
+        except OSError:
+            pass
+    if engine == "gtts":
+        print("deep voice: Gemini TTS unavailable (quota), building the whole audio with gTTS", flush=True)
     for i, c in enumerate(chunks, 1):
-        p = make_voice(c, limit=len(c) + 20)
+        p = make_voice(c, limit=len(c) + 20, engine=engine, gemini_retries=0)
         if p:
             oggs.append(p)
         if i % 8 == 0:
@@ -819,6 +829,9 @@ def deep_voice(chat_id, arg):
     if not oggs:
         tg_send_text(chat_id, "माफ़ कीजिए, आवाज़ नहीं बन पाई। फिर से /deepvoice भेजिए।")
         return
+    used = VOICE_LOG[voice_mark:]
+    engines = sorted(set(used)) or ["?"]
+    print("deep voice engines", engines, "chunks", len(used), flush=True)
     out = concat_audio(oggs)
     if out and os.path.getsize(out) <= 45 * 1048576:
         try:
@@ -1079,19 +1092,38 @@ def to_ogg(src):
         return None
 
 
-def make_voice(text, limit=700):
+VOICE_LOG = []
+
+
+def make_voice(text, limit=700, engine=None, gemini_retries=0):
+    """आवाज़ बनाइए। engine="gemini" तो सिर्फ़ Gemini की अच्छी आवाज़ (कुछ देर दोबारा कोशिश),
+    engine="gtts" तो सिर्फ़ gTTS; None तो पहले Gemini, न बने तो gTTS।"""
     clean = re.sub(r"\[[^\]]*\]", " ", text or "")
     clean = re.sub(r"[*#`_|<>{}~^\\]", " ", clean)
     clean = re.sub(r"https?://\S+", " ", clean)
     clean = re.sub(r"\s+", " ", clean).strip()[:limit]
     if not clean:
         return None
-    src = gemini_tts_wav(clean)
-    if not src:
+    src = None
+    used = "gtts"
+    if engine in (None, "gemini"):
+        for attempt in range(gemini_retries + 1):
+            src = gemini_tts_wav(clean)
+            if src:
+                used = "gemini"
+                break
+            if attempt < gemini_retries:
+                time.sleep(8)
+    if not src and engine in (None, "gtts"):
         src = gtts_mp3(clean)
+        used = "gtts"
     if not src:
         return None
-    return to_ogg(src)
+    out = to_ogg(src)
+    if out:
+        VOICE_LOG.append(used)
+        del VOICE_LOG[:-60]
+    return out
 
 
 def tg_send_voice(chat_id, ogg_path):

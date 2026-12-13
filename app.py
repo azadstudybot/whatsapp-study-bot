@@ -35,6 +35,12 @@ except Exception as _syl_err:
     upsc = None
     print("syllabus import failed", repr(_syl_err)[:200], flush=True)
 
+try:
+    import deepdive
+except Exception as _dd_err:
+    deepdive = None
+    print("deepdive import failed", repr(_dd_err)[:200], flush=True)
+
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 19 * 1024 * 1024
 
@@ -149,7 +155,7 @@ def clean_text(t):
 
 def _model_order():
     order = [_model_ok["name"]] + [m for m in MODEL_CANDIDATES if m != _model_ok["name"]]
-    for extra in ("gemini-3.5-flash", "gemini-2.5-flash", "gemini-flash-latest"):
+    for extra in ("gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-2.5-flash"):
         if extra not in order:
             order.append(extra)
     return order
@@ -620,6 +626,227 @@ MATHS_CHECK = """नीचे एक शिक्षक का गणित क�
 MATHS_CHECK_SYS = "आप गणित के शिक्षक हैं और हिसाब की गलतियाँ पकड़ते हैं।"
 
 
+# ---------------- डीप डाइव (deep dive) ----------------
+DEEP_STATE = {}
+DEEP_RUNNING = set()
+DEEP_PAUSE = 5
+
+DEEP_HELP = """डीप डाइव - किसी भी विषय की लंबी, पूरी व्याख्या, सरल हिंदी में।
+
+ऐसे लिखिए: /deepdive भारतीय संविधान
+या: डीप डाइव प्रकाश संश्लेषण कक्षा 10
+
+क्या मिलेगा:
+1. विषय 8 से 10 भागों में, हर भाग एक शीर्षक के साथ
+2. हर बात पूरी - कुछ भी छोटा नहीं, कोई भाग नहीं छूटेगा
+3. जहाँ आपकी किताबों या नोट्स में सामग्री है, वहीं से, और स्रोत भी लिखा हुआ
+4. तालिका या चित्र नहीं - सिर्फ़ सीधे वाक्य और पैराग्राफ
+
+पूरा होने के बाद:
+/deepvoice - पूरा डीप डाइव एक ही आवाज़ में
+/deepvoice 3 - सिर्फ़ तीसरा भाग आवाज़ में
+/deepword - पूरा डीप डाइव Word फ़ाइल में
+"""
+
+
+DEEP_CLIENT = None
+try:
+    # डीप डाइव के लिए अलग client: SDK अपने आप लंबी देर तक दोबारा कोशिश न करे,
+    # ताकि गति-सीमा (RPM) लगने पर अगला model तुरंत आज़माया जाए।
+    DEEP_CLIENT = genai.Client(api_key=os.environ["GEMINI_API_KEY"],
+                               http_options=types.HttpOptions(
+                                   retry_options=types.HttpRetryOptions(attempts=1)))
+except Exception as _dc_err:
+    print("deep client error", repr(_dc_err)[:200], flush=True)
+
+
+def deep_ask(prompt, history=None, media_bytes=None, mime_type=None, system=None):
+    """डीप डाइव के लिए: हर model एक ही बार, जल्दी अगले पर।"""
+    if DEEP_CLIENT is None:
+        return ask_gemini(prompt, history, media_bytes, mime_type, system)
+    last = None
+    for model in _model_order():
+        try:
+            r = DEEP_CLIENT.models.generate_content(
+                model=model,
+                contents=[types.Content(role="user", parts=[types.Part.from_text(text=prompt)])],
+                config=types.GenerateContentConfig(system_instruction=system or TG_SYSTEM))
+            _model_ok["name"] = model
+            return r.text or ""
+        except Exception as e:
+            last = e
+            print("deep_ask fallback", model, repr(e)[:160], flush=True)
+    raise last
+
+
+def deep_kb(topic, k=6):
+    """उसकी किताबों और नोट्स से इस विषय के अंश।"""
+    if not study_kb:
+        return [], ""
+    try:
+        hits = study_kb.search(topic, k)
+    except Exception as e:
+        print("deep kb error", repr(e)[:200], flush=True)
+        return [], ""
+    block = study_kb.context_block(hits, 6000) if hits else ""
+    return hits, block
+
+
+def deep_dive(chat_id, topic):
+    """पहले भागों की सूची, फिर हर भाग अलग से - ताकि कुछ छूटे नहीं।"""
+    level = deepdive.level_hint(topic)
+    hits, block = deep_kb(topic)
+    srcs = []
+    for h in hits:
+        lab = study_kb.label(h)
+        if lab and lab not in srcs:
+            srcs.append(lab)
+    tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
+    tg_send_text(chat_id, ("डीप डाइव शुरू - %s\n%s\n\nपहले भागों की सूची बना रहा हूँ, फिर हर भाग तैयार होते ही भेजूँगा। "
+                           "कुछ मिनट लगेंगे।") % (
+        topic, ("आपकी सामग्री मिली - " + "; ".join(srcs[:4])) if srcs
+        else "यह विषय आपकी किताबों में सीधा नहीं मिला, सामान्य जानकारी से लिखूँगा।"))
+    try:
+        titles = deepdive.plan(topic, deep_ask, block, level)
+    except Exception as e:
+        print("deep plan error", repr(e)[:300], flush=True)
+        tg_send_text(chat_id, "भागों की सूची नहीं बन पाई। थोड़ी देर बाद फिर भेजिए।")
+        return
+    n = len(titles)
+    tg_send_text(chat_id, "%d भाग बनेंगे:\n%s" % (n, "\n".join("%d. %s" % (i, t) for i, t in enumerate(titles, 1))))
+    parts = []
+    for i, title in enumerate(titles, 1):
+        # मुफ़्त Gemini कुंजी की गति-सीमा (RPM) में रहने के लिए हर भाग के बीच थोड़ा ठहराव
+        if i > 1:
+            time.sleep(DEEP_PAUSE)
+        tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
+        body = ""
+        for attempt in (1, 2):
+            try:
+                body = deepdive.section(topic, title, i, n, titles, deep_ask, block, level)
+                break
+            except Exception as e:
+                print("deep section error", i, attempt, repr(e)[:200], flush=True)
+                time.sleep(20 if attempt == 1 else 5)
+        if not body:
+            tg_send_text(chat_id, "भाग %d/%d - %s नहीं बन पाया। आगे बढ़ रहा हूँ, अंत में बताऊँगा।" % (i, n, title))
+            continue
+        parts.append({"title": title, "text": body})
+        tg_send_text(chat_id, "भाग %d/%d - %s\n\n%s" % (i, n, title, body))
+    if not parts:
+        tg_send_text(chat_id, "इस विषय का डीप डाइव नहीं बन पाया। थोड़ी देर बाद फिर भेजिए।")
+        return
+    full = ("डीप डाइव - %s\n\n" % topic) + "\n\n".join(
+        "%d. %s\n\n%s" % (i, p["title"], p["text"]) for i, p in enumerate(parts, 1))
+    DEEP_STATE[chat_id] = {"topic": topic, "parts": parts, "text": full, "at": time.time()}
+    missing = n - len(parts)
+    tail = "" if not missing else "\n%d भाग नहीं बन पाए।" % missing
+    tg_send_text(chat_id, ("डीप डाइव पूरा - %s\nकुल %d भाग, लगभग %d शब्द।%s\n\n"
+                           "आवाज़ में सुनने के लिए: /deepvoice\nसिर्फ़ एक भाग: /deepvoice 3\n"
+                           "Word फ़ाइल: /deepword") % (topic, len(parts), deepdive.word_count(full), tail))
+
+
+def concat_audio(paths):
+    """कई ऑडियो हिस्सों को एक आवाज़ में जोड़िए।"""
+    if not paths:
+        return None
+    if len(paths) == 1:
+        return paths[0]
+    try:
+        fd, lst = tempfile.mkstemp(suffix=".txt")
+        with os.fdopen(fd, "w") as f:
+            for p in paths:
+                f.write("file '%s'\n" % p.replace("'", "'\\''"))
+        fd, out = tempfile.mkstemp(suffix=".ogg")
+        os.close(fd)
+        p = subprocess.run([_ffmpeg(), "-y", "-f", "concat", "-safe", "0", "-i", lst,
+                            "-c", "copy", out], capture_output=True, text=True, timeout=300)
+        if p.returncode != 0 or not os.path.getsize(out):
+            print("concat fail", p.stderr[-300:], flush=True)
+            return None
+        return out
+    except Exception as e:
+        print("concat error", repr(e)[:200], flush=True)
+        return None
+
+
+def deep_voice(chat_id, arg):
+    """पूरा डीप डाइव (या एक भाग) एक आवाज़ में।"""
+    st = DEEP_STATE.get(chat_id)
+    if not st:
+        tg_send_text(chat_id, "पहले डीप डाइव बनवाइए: /deepdive भारतीय संविधान")
+        return
+    parts = st.get("parts") or []
+    if not parts:
+        tg_send_text(chat_id, "पहले डीप डाइव बनवाइए: /deepdive भारतीय संविधान")
+        return
+    texts = []
+    if arg.isdigit():
+        k = int(arg)
+        if k < 1 or k > len(parts):
+            tg_send_text(chat_id, "भाग 1 से %d तक हैं। ऐसे भेजिए: /deepvoice 3" % len(parts))
+            return
+        texts = [parts[k - 1]["title"] + "\n\n" + parts[k - 1]["text"]]
+        caption = "डीप डाइव - भाग %d: %s" % (k, parts[k - 1]["title"])
+    else:
+        texts = [p["title"] + "\n\n" + p["text"] for p in parts]
+        caption = "डीप डाइव - %s" % st.get("topic")
+    chunks = []
+    for t in texts:
+        chunks.extend(deepdive.voice_chunks(t, 1500))
+    if not chunks:
+        tg_send_text(chat_id, "आवाज़ के लिए पाठ नहीं मिला।")
+        return
+    trimmed = False
+    if len(chunks) > 24:
+        chunks = chunks[:24]
+        trimmed = True
+    tg_send_text(chat_id, "आवाज़ बन रही है - %d हिस्से। कुछ मिनट लगेंगे, बनकर एक साथ आएगी।%s" % (
+        len(chunks), " पूरी आवाज़ बहुत लंबी थी, इसलिए शुरुआती 24 हिस्से बना रहा हूँ।" if trimmed else ""))
+    oggs = []
+    for i, c in enumerate(chunks, 1):
+        p = make_voice(c, limit=len(c) + 20)
+        if p:
+            oggs.append(p)
+        if i % 4 == 0:
+            tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
+    if not oggs:
+        tg_send_text(chat_id, "माफ़ कीजिए, आवाज़ नहीं बन पाई। फिर से /deepvoice भेजिए।")
+        return
+    out = concat_audio(oggs)
+    if out and os.path.getsize(out) <= 45 * 1048576:
+        try:
+            with open(out, "rb") as f:
+                tg_call("sendVoice", {"chat_id": chat_id, "caption": caption[:200]},
+                        files={"voice": ("deepdive.ogg", f, "audio/ogg")}, timeout=600)
+            tg_send_text(chat_id, "आवाज़ तैयार - %s।" % caption)
+            return
+        except Exception as e:
+            print("deep voice send error", repr(e)[:200], flush=True)
+    for i, p in enumerate(oggs, 1):
+        try:
+            with open(p, "rb") as f:
+                tg_call("sendVoice", {"chat_id": chat_id, "caption": "%s - हिस्सा %d/%d" % (caption[:120], i, len(oggs))},
+                        files={"voice": ("deepdive_%d.ogg" % i, f, "audio/ogg")}, timeout=600)
+        except Exception as e:
+            print("deep voice part error", repr(e)[:200], flush=True)
+
+
+def deep_word(chat_id):
+    st = DEEP_STATE.get(chat_id)
+    if not st or not st.get("text"):
+        tg_send_text(chat_id, "पहले डीप डाइव बनवाइए: /deepdive भारतीय संविधान")
+        return
+    try:
+        path = create_docx(st["topic"] + " - डीप डाइव", st["text"])
+        name = re.sub(r'[\\/:*?"<>|]', "_", st["topic"])[:50] + " - deep dive.docx"
+        tg_send_document(chat_id, path, name)
+        tg_send_text(chat_id, "Word फ़ाइल तैयार - %s" % st["topic"])
+    except Exception as e:
+        print("deep word error", repr(e)[:200], flush=True)
+        tg_send_text(chat_id, "Word फ़ाइल नहीं बन पाई। फिर से /deepword भेजिए।")
+
+
 def maths_text(t):
     """गणित के जवाब को साफ़ कीजिए, पर पंक्तियाँ बनी रहें।"""
     t = re.sub(r"\[[^\]]*\]", " ", t or "")
@@ -651,6 +878,7 @@ WELCOME = """नमस्ते आज़ाद! मैं आपका स्�
 /fill 3 - उस लिंक का फ़ॉर्म भरें
 /submit - आपकी हाँ के बाद जमा
 /video विषय 5 - स्लाइड और आवाज़ वाला वीडियो
+/deepdive विषय - पूरा डीप डाइव, भागों में (आवाज़: /deepvoice, Word: /deepword)
 /samjhao सवाल - कदम-दर-कदम समझाया
 /maths सवाल - गणित का सवाल, कदम-दर-कदम हल
 /voice - पिछला जवाब आवाज़ में
@@ -674,6 +902,7 @@ HELP = """कैसे इस्तेमाल करें:
 13ख. /syllabus सवाल - UPSC सिविल सेवा (प्रारंभिक और मुख्य) के सिलेबस में यह टॉपिक है या नहीं, किस पेपर में है। /syllabus अकेला - पूरा सिलेबस। /syllabus कवर - किन टॉपिक पर आपकी किताबों में सामग्री है और किन पर नहीं।
 13क. /kitab सवाल - आपकी अपनी किताबों और नोट्स (DSSSB, SSC MTS, चारों यूनिवर्सिटी पेपर) में खोजकर बताया जाएगा कि किस किताब और किस पेज या इकाई में है। सामान्य सवालों के जवाब भी पहले इन्हीं किताबों से आते हैं, और अंत में स्रोत लिखा आता है।
 18. /maths सवाल - गणित का सवाल। हर कदम अलग पंक्ति में, संख्याएँ अंकों में, गुणा-भाग शब्दों में, और जवाब आवाज़ में भी। /maths अकेला लिखने पर सूची आएगी।
+18ख. /deepdive विषय - उस विषय का पूरा डीप डाइव: 8 से 10 भाग, हर भाग शीर्षक के साथ, सरल हिंदी में, कुछ भी छोटा नहीं। आपकी किताबों में मिले तो स्रोत भी। /deepvoice - पूरा एक आवाज़ में, /deepvoice 3 - सिर्फ़ तीसरा भाग, /deepword - Word फ़ाइल।
     गणित का सवाल सीधे भी पूछ सकते हैं, जैसे "500 का 20 प्रतिशत कितना है" - बॉट खुद समझ लेगा।
 14. बॉट आपका अपना DSSSB आवेदन (पोस्ट 810/26) नहीं छुएगा। पोर्टल का काम सिर्फ़ तब, जब आप कहें।
 15. पोर्टल पर लॉगिन और फ़ॉर्म: /login dsssb, फिर /otp 123456, फिर /pages, /fill 3, और आपकी हाँ के बाद /submit। /logout से सेशन मिटता है।
@@ -687,6 +916,9 @@ HELP = """कैसे इस्तेमाल करें:
 /help - यह मदद
 /voice - पिछला जवाब आवाज़ में
 /maths - गणित का सवाल कदम-दर-कदम
+/deepdive विषय - पूरा डीप डाइव भागों में
+/deepvoice - डीप डाइव आवाज़ में
+/deepword - डीप डाइव Word फ़ाइल में
 /new - नई बातचीत
 /form - फ़ॉर्म के लिए आपकी जानकारी
 /quiz - अभ्यास के 5 सवाल
@@ -2164,6 +2396,36 @@ def tg_handle(update):
             with _lock:
                 _last_reply[chat_id] = body
             return
+        if deepdive and (low.startswith("/deepvoice") or low.startswith("/डीपआवाज़") or text == "डीप डाइव आवाज़ में"):
+            arg = text.split(maxsplit=1)[1].strip() if len(text.split()) > 1 else ""
+            deep_voice(chat_id, arg)
+            return
+        if deepdive and (low.startswith("/deepword") or low.startswith("/डीपफाइल") or text == "डीप डाइव फाइल"):
+            deep_word(chat_id)
+            return
+        if deepdive and (low.startswith("/deepdive") or low.startswith("/deep") or low.startswith("/डीप")
+                         or text.startswith("डीप डाइव") or low.startswith("deep dive")):
+            q = text
+            for pref in ("/deepdive", "/deep", "/डीपडाइव", "/डीप", "डीप डाइव", "deep dive"):
+                if q.lower().startswith(pref):
+                    q = q[len(pref):]
+                    break
+            q = q.strip(" :,-।")
+            if not q:
+                tg_send_text(chat_id, DEEP_HELP)
+                return
+            if chat_id in DEEP_RUNNING:
+                tg_send_text(chat_id, "एक डीप डाइव पहले से बन रहा है। उसके खत्म होने का इंतज़ार कीजिए।")
+                return
+            DEEP_RUNNING.add(chat_id)
+            try:
+                deep_dive(chat_id, q)
+            except Exception as e:
+                print("deep dive handler error", repr(e)[:300], flush=True)
+                tg_send_text(chat_id, "डीप डाइव बनाने में दिक्कत आई। थोड़ी देर बाद फिर भेजिए।")
+            finally:
+                DEEP_RUNNING.discard(chat_id)
+            return
         if low.startswith("/video"):
             parts = text.split(maxsplit=2)
             if len(parts) < 2:
@@ -2586,7 +2848,7 @@ def health():
         except Exception:
             kb_n = -1
     syl_n = len(upsc.all_topics()) if upsc else 0
-    return "ok maths-1 kb-%d syl-%d" % (kb_n, syl_n), 200
+    return "ok maths-1 deep-%d kb-%d syl-%d" % (1 if deepdive else 0, kb_n, syl_n), 200
 
 
 @app.route("/tg/<secret>", methods=["POST"])
@@ -2716,6 +2978,36 @@ def tg_selftest(secret):
             return jsonify(out)
         except Exception as e:
             return jsonify({"q": q, "error": repr(e)[:300]})
+    if demo == "deepdive":
+        q = request.args.get("q") or "भारतीय संविधान"
+        lim = max(1, min(int(request.args.get("sections") or 3), 10))
+        t0 = time.time()
+        level = deepdive.level_hint(q)
+        hits, block = deep_kb(q)
+        try:
+            titles = deepdive.plan(q, deep_ask, block, level)
+            plan_seconds = round(time.time() - t0, 1)
+            titles = titles[:lim]
+            out_parts = []
+            for i, t in enumerate(titles, 1):
+                b = deepdive.section(q, t, i, len(titles), titles, deep_ask, block, level)
+                out_parts.append({"title": t, "chars": len(b), "words": deepdive.word_count(b), "text": b})
+            res = {"q": q, "level": level, "plan": titles, "plan_seconds": plan_seconds,
+                   "sections": out_parts, "total_words": sum(p["words"] for p in out_parts),
+                   "seconds": round(time.time() - t0, 1),
+                   "kb_hits": [study_kb.label(h) for h in hits[:5]] if hits else []}
+            if request.args.get("voice"):
+                vt = out_parts[0]["text"] if out_parts else ""
+                tv = time.time()
+                vp = make_voice(vt, limit=1500)
+                res["voice_ok"] = bool(vp)
+                res["voice_bytes"] = os.path.getsize(vp) if vp else 0
+                res["voice_seconds"] = round(time.time() - tv, 1)
+                if vp:
+                    os.remove(vp)
+            return jsonify(res)
+        except Exception as e:
+            return jsonify({"q": q, "error": repr(e)[:400]})
     if demo == "samjhao":
         q = request.args.get("q") or "दो सौ चौरासी को चार से भाग दो"
         try:

@@ -31,6 +31,12 @@ except Exception as _kb_err:  # index missing: bot still works, just without his
     print("kb import failed", repr(_kb_err)[:200], flush=True)
 
 try:
+    import live
+except Exception as _live_err:
+    live = None
+    print("live import failed", repr(_live_err)[:200], flush=True)
+
+try:
     import syllabus as upsc
 except Exception as _syl_err:
     upsc = None
@@ -969,6 +975,7 @@ WELCOME = """नमस्ते आज़ाद! मैं आपका स्�
 /notes विषय - नोट्स की Word फ़ाइल
 /kitab सवाल - आपकी अपनी किताबों और नोट्स में खोज
 /syllabus सवाल - UPSC सिलेबस में है या नहीं
+/live सवाल - आज की ताज़ा जानकारी (नौकरी, खबर) वेब से
 /jobs - ताज़ा सरकारी भर्तियाँ
 /open लिंक - पेज पढ़कर जवाब
 /pdf विषय - छोटा PDF
@@ -1004,6 +1011,7 @@ HELP = """कैसे इस्तेमाल करें:
 11. /open लिंक - कोई सार्वजनिक पेज खोलकर उसका जवाब हिंदी में। लॉगिन वाले पेज नहीं खोलता।
 12. /pdf विषय - छोटा PDF। /book विषय 100 - बड़ी किताब PDF में, भाग-भाग करके। /continue - अधूरी किताब आगे बढ़ाइए।
 13. /samjhao सवाल - शिक्षक की तरह कदम-दर-कदम समझाया जाएगा, पूरे शब्दों में, आवाज़ में भी।
+13ग. /live सवाल - आज की ताज़ा जानकारी वेब से खोजकर: सरकारी नौकरी, भर्ती की अंतिम तिथि, रिज़ल्ट, करंट अफेयर्स। जवाब के साथ स्रोत का नाम और जाँच की तारीख आती है; कुछ न मिले तो बॉट साफ़ कहता है कि नहीं मिला।
 13ख. /syllabus सवाल - UPSC सिविल सेवा (प्रारंभिक और मुख्य) के सिलेबस में यह टॉपिक है या नहीं, किस पेपर में है। /syllabus अकेला - पूरा सिलेबस। /syllabus कवर - किन टॉपिक पर आपकी किताबों में सामग्री है और किन पर नहीं।
 13क. /kitab सवाल - आपकी अपनी किताबों और नोट्स (DSSSB, SSC MTS, चारों यूनिवर्सिटी पेपर) में खोजकर बताया जाएगा कि किस किताब और किस पेज या इकाई में है। सामान्य सवालों के जवाब भी पहले इन्हीं किताबों से आते हैं, और अंत में स्रोत लिखा आता है।
 18. /maths सवाल - गणित का सवाल। हर कदम अलग पंक्ति में, संख्याएँ अंकों में, गुणा-भाग शब्दों में, और जवाब आवाज़ में भी। /maths अकेला लिखने पर सूची आएगी।
@@ -3073,6 +3081,30 @@ def tg_handle(update):
             tg_send_text(chat_id, "कुछ लिखिए या आवाज़ भेजिए, मैं जवाब दूँगा।")
             return
 
+        if low.startswith("/live") or low.startswith("/aaj") or text.startswith("ताज़ा जानकारी"):
+            q = re.sub(r"^(/live|/aaj|ताज़ा जानकारी)", "", text, flags=re.I).strip(" :,-")
+            if not q:
+                tg_send_text(chat_id, "क्या पूछना है? ऐसे लिखिए: /live आज की सरकारी नौकरी कौन सी है")
+                return
+            if not live:
+                tg_send_text(chat_id, "ताज़ा खोज अभी उपलब्ध नहीं है।")
+                return
+            tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
+            res = live.answer(client, _model_order(), q)
+            body = live.format_reply(res)
+            tg_send_text(chat_id, body)
+            tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
+            vp = make_voice(body)
+            if vp:
+                tg_send_voice(chat_id, vp)
+            with _lock:
+                _last_reply[chat_id] = body
+                h = _sessions.setdefault(chat_id, [])
+                h.append({"role": "user", "text": q[:2000]})
+                h.append({"role": "model", "text": body[:4000]})
+                del h[:-10]
+            return
+
         if low.startswith("/syllabus") or low.startswith("/sillabus") or text.startswith("सिलेबस"):
             if not upsc:
                 tg_send_text(chat_id, "सिलेबस अभी लोड नहीं है।")
@@ -3153,6 +3185,21 @@ def tg_handle(update):
                     kb_query = heard[:400]
             except Exception as e:
                 print("kb voice transcribe error", repr(e)[:200], flush=True)
+        if not media and live and live.is_current_question(kb_query):
+            res = live.answer(client, _model_order(), kb_query)
+            body = live.format_reply(res)
+            tg_send_text(chat_id, body)
+            tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
+            vp = make_voice(body)
+            if vp:
+                tg_send_voice(chat_id, vp)
+            with _lock:
+                _last_reply[chat_id] = body
+                h = _sessions.setdefault(chat_id, [])
+                h.append({"role": "user", "text": text[:2000]})
+                h.append({"role": "model", "text": body[:4000]})
+                del h[:-10]
+            return
         prompt, kb_hits = kb_prompt(text, kb_query) if not (media and mime and not mime.startswith("audio")) else (text, [])
         raw = ask_gemini(prompt, history, media, mime, system=TG_SYSTEM)
         reply, fid, filename = make_reply(raw)

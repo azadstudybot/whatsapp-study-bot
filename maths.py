@@ -974,11 +974,36 @@ def engine(q, strong_only=False):
 
 
 def _clean_ai(text):
+    """जवाब की पंक्तियाँ, बिना तारे, डॉलर और फ़ालतू चिह्न।"""
     t = (text or "").strip()
+    t = re.sub(r"\$([^$]*)\$", r"\1", t)
     t = re.sub(r"[*#`_|<>{}~^\\]", "", t)
     t = re.sub(r"[ \t]+", " ", t)
-    lines = [ln.strip() for ln in t.splitlines() if ln.strip()]
-    return "\n".join(lines[:16])
+    return [ln.strip() for ln in t.splitlines() if ln.strip()]
+
+
+def _tidy_ai(lines):
+    """सिर्फ़ कदम रखिए, और अंतिम उत्तर सबसे आखिर में।"""
+    start = 0
+    for i, ln in enumerate(lines):
+        if ln.startswith("कदम") or re.match(r"^(step|चरण)\s*1", ln, re.I):
+            start = i
+            break
+    lines = lines[start:]
+    final = None
+    keep = []
+    for ln in lines:
+        low = ln.lower()
+        if ln.startswith("अंतिम उत्तर") or ln.startswith("उत्तर.") or low.startswith("final answer"):
+            final = ln
+        else:
+            keep.append(ln)
+    keep = keep[:16]
+    if not final:
+        last = keep[-1] if keep else ""
+        last = re.sub(r"^(कदम\s*\d+\s*[.।:]?\s*)", "", last)
+        final = "अंतिम उत्तर. " + last
+    return keep + [final]
 
 
 def answer(q, ask=None, system=None, check_system=None, check_sys=None):
@@ -992,18 +1017,20 @@ def answer(q, ask=None, system=None, check_system=None, check_sys=None):
         raw = ask(q, system=system)
     except Exception:
         raw = ""
-    text = _clean_ai(raw)
-    if not text:
+    lines = _clean_ai(raw)
+    if not lines:
         return None
-    if check_system and check_sys and len(text) > 60:
+    if check_system and len("\n".join(lines)) > 60:
         try:
-            fixed = _clean_ai(ask(check_system % text, system=check_sys))
-            if fixed and len(fixed) > 40:
-                text = fixed
+            fixed = ask(check_system % "\n".join(lines), system=check_sys or system)
+            flines = _clean_ai(fixed)
+            if len("\n".join(flines)) > 40:
+                lines = flines
         except Exception:
             pass
-    last = text.splitlines()[-1] if text else ""
-    return {"topic": "सवाल", "steps": text.splitlines(), "final": last,
+    lines = _tidy_ai(lines)
+    text = "\n".join(lines)
+    return {"topic": "सवाल", "steps": lines, "final": lines[-1],
             "text": text, "source": "ai"}
 
 

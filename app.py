@@ -59,8 +59,26 @@ app.config["MAX_CONTENT_LENGTH"] = 19 * 1024 * 1024
 
 MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash")
 MODEL_CANDIDATES = [MODEL, "gemini-3.5-flash", "gemini-2.5-flash"]
+# हल्का मॉडल: रोज़ 500 अनुरोध प्रति प्रोजेक्ट (भारी 3.x Flash पर सिर्फ़ 20)
+MODEL_LITE = os.environ.get("GEMINI_MODEL_LITE", "gemini-3.5-flash-lite")
+LITE_ORDER = [MODEL_LITE, "gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.1-flash-lite"]
+LIVE_MODELS = list(LITE_ORDER)
 _model_ok = {"name": MODEL}
-client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+_HTTP_OPTS = types.HttpOptions(retry_options=types.HttpRetryOptions(attempts=1))
+client = genai.Client(api_key=os.environ["GEMINI_API_KEY"], http_options=_HTTP_OPTS)
+_EXTRA_KEYS = []
+for _n in ("2", "3"):
+    _v = (os.environ.get("GEMINI_API_KEY_" + _n) or "").strip()
+    if not _v:
+        continue
+    try:
+        _EXTRA_KEYS.append((genai.Client(api_key=_v, http_options=_HTTP_OPTS), "key" + _n))
+    except Exception as _ke:
+        print("extra key client failed", _n, repr(_ke)[:150], flush=True)
+
+
+def _clients():
+    return [(client, "key1")] + list(_EXTRA_KEYS)
 # Secret path segment: only people with the link can open the web page.
 LINK_KEY = os.environ.get("STUDY_LINK_KEY", "")
 
@@ -83,10 +101,11 @@ SYSTEM_INSTRUCTION = """
 """
 
 KB_NOTE = """
-नीचे आज़ाद की अपनी किताबों और नोट्स से मिले अंश दिए गए हैं। इन अंशों में जो जानकारी सवाल से जुड़ती है उसी से जवाब बनाइए, आसान हिंदी में, और अंशों को जोड़कर पूरा जवाब दीजिए।
-जवाब के अंत में अलग पंक्ति में "स्रोत:" लिखकर बताइए कि कौन सी किताब (या इकाई) और कौन सा पेज।
-कुछ अंश अंग्रेज़ी में हो सकते हैं (IGNOU की किताबें अंग्रेज़ी में हैं) - उनका जवाब भी हिंदी में ही दें, और ज़रूरी अंग्रेज़ी शब्द के साथ उसका हिंदी अर्थ भी लिखें।
-किताब में नहीं मिला - यह सिर्फ़ तब लिखिए जब दिए गए अंशों में सवाल की कोई भी बात न हो। उस हालत में सामान्य जानकारी से छोटा जवाब देकर बता दीजिए कि वह किताब से नहीं है।
+नीचे आज़ाद की अपनी किताबों और नोट्स से मिले अंश दिए गए हैं। इन अंशों में जो जानकारी सवाल से जुड़ती है उसी से पूरा और विस्तृत जवाब बनाइए, आसान हिंदी में।
+किसी किताब, इकाई, पेज, वेबसाइट, स्रोत या लिंक का नाम जवाब में मत लिखिए, और यह भी मत कहिए कि यह जानकारी कहाँ से ली जा सकती है। सिर्फ़ काम की बात लिखिए।
+कुछ अंश अंग्रेज़ी में हो सकते हैं - उनका जवाब भी हिंदी में ही दें, और ज़रूरी अंग्रेज़ी शब्द के साथ उसका हिंदी अर्थ भी लिखें।
+जवाब दो-तीन पैराग्राफ या ज़रूरत हो तो उससे ज़्यादा हो, हर वाक्य सीधा और साफ़। तालिका, तारे, हैश और इमोजी न लगाइए।
+किताब में नहीं मिला - यह सिर्फ़ तब लिखिए जब दिए गए अंशों में सवाल की कोई भी बात न हो।
 """
 
 
@@ -167,7 +186,13 @@ def clean_text(t):
     return t.strip()
 
 
-def _model_order():
+def _model_order(lite=False):
+    if lite:
+        order = [m for m in LITE_ORDER]
+        for extra in [MODEL] + MODEL_CANDIDATES + ["gemini-flash-latest", "gemini-2.5-flash"]:
+            if extra not in order:
+                order.append(extra)
+        return order
     order = [_model_ok["name"]] + [m for m in MODEL_CANDIDATES if m != _model_ok["name"]]
     for extra in ("gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-flash-lite-latest",
                   "gemini-3.1-flash-lite", "gemini-flash-latest", "gemini-2.5-flash"):
@@ -176,7 +201,7 @@ def _model_order():
     return order
 
 
-def ask_gemini(prompt, history=None, media_bytes=None, mime_type=None, system=None):
+def ask_gemini(prompt, history=None, media_bytes=None, mime_type=None, system=None, lite=False):
     contents = []
     for turn in (history or [])[-12:]:
         role = "user" if turn.get("role") == "user" else "model"
@@ -189,19 +214,22 @@ def ask_gemini(prompt, history=None, media_bytes=None, mime_type=None, system=No
     parts.append(types.Part.from_text(text=prompt))
     contents.append(types.Content(role="user", parts=parts))
     last_err = None
-    for model in _model_order():
-        try:
-            response = client.models.generate_content(
-                model=model,
-                contents=contents,
-                config=types.GenerateContentConfig(system_instruction=system or SYSTEM_INSTRUCTION),
-            )
-            _model_ok["name"] = model
-            return response.text or ""
-        except Exception as e:
-            last_err = e
-            print("ask_gemini fallback:", model, repr(e)[:160], flush=True)
-            continue
+    for model in _model_order(lite):
+        for cl, kname in _clients():
+            try:
+                response = cl.models.generate_content(
+                    model=model,
+                    contents=contents,
+                    config=types.GenerateContentConfig(system_instruction=system or SYSTEM_INSTRUCTION),
+                )
+                _model_ok["name"] = model
+                if kname != "key1":
+                    print("ask_gemini served by", kname, "model", model, flush=True)
+                return response.text or ""
+            except Exception as e:
+                last_err = e
+                print("ask_gemini fallback:", kname, model, repr(e)[:120], flush=True)
+                continue
     raise last_err
 
 
@@ -363,7 +391,7 @@ def api_ask(key):
     if not text:
         return jsonify({"error": "कुछ लिखिए या फ़ाइल चुनिए।"}), 400
     try:
-        raw = ask_gemini(text, history, media_bytes, mime)
+        raw = ask_gemini(text, history, media_bytes, mime, lite=True)
         reply, fid, filename = make_reply(raw)
         if not reply:
             reply = "माफ़ कीजिए, जवाब नहीं बन पाया। फिर से पूछिए।"
@@ -441,7 +469,7 @@ def handle_message(msg):
         else:
             send_text(sender, "कृपया टेक्स्ट, आवाज़, फ़ोटो या PDF भेजें।")
             return
-        reply, fid, filename = make_reply(ask_gemini(text, None, media_bytes, mime))
+        reply, fid, filename = make_reply(ask_gemini(text, None, media_bytes, mime, lite=True))
         send_text(sender, reply)
         if fid:
             path = _files[fid][0]
@@ -755,7 +783,7 @@ except Exception as _dc_err:
 def deep_ask(prompt, history=None, media_bytes=None, mime_type=None, system=None):
     """डीप डाइव के लिए: हर model एक ही बार, जल्दी अगले पर।"""
     if DEEP_CLIENT is None:
-        return ask_gemini(prompt, history, media_bytes, mime_type, system)
+        return ask_gemini(prompt, history, media_bytes, mime_type, system, lite=True)
     last = None
     for model in _model_order():
         try:
@@ -3090,7 +3118,7 @@ def tg_handle(update):
                 tg_send_text(chat_id, "ताज़ा खोज अभी उपलब्ध नहीं है।")
                 return
             tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
-            res = live.answer(client, _model_order(), q)
+            res = live.answer([c for c, _ in _clients()], LIVE_MODELS, q, want_news=True)
             body = live.format_reply(res)
             tg_send_text(chat_id, body)
             tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
@@ -3186,7 +3214,7 @@ def tg_handle(update):
             except Exception as e:
                 print("kb voice transcribe error", repr(e)[:200], flush=True)
         if not media and live and live.is_current_question(kb_query):
-            res = live.answer(client, _model_order(), kb_query)
+            res = live.answer([c for c, _ in _clients()], LIVE_MODELS, kb_query, want_news=True)
             body = live.format_reply(res)
             tg_send_text(chat_id, body)
             tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
@@ -3201,7 +3229,26 @@ def tg_handle(update):
                 del h[:-10]
             return
         prompt, kb_hits = kb_prompt(text, kb_query) if not (media and mime and not mime.startswith("audio")) else (text, [])
-        raw = ask_gemini(prompt, history, media, mime, system=TG_SYSTEM)
+        if not media and live and not kb_hits:
+            try:
+                res = live.answer([c for c, _ in _clients()], LIVE_MODELS, kb_query)
+                if res.get("ok"):
+                    body = live.format_reply(res)
+                    tg_send_text(chat_id, body)
+                    tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
+                    vp = make_voice(body)
+                    if vp:
+                        tg_send_voice(chat_id, vp)
+                    with _lock:
+                        _last_reply[chat_id] = body
+                        h = _sessions.setdefault(chat_id, [])
+                        h.append({"role": "user", "text": text[:2000]})
+                        h.append({"role": "model", "text": body[:4000]})
+                        del h[:-10]
+                    return
+            except Exception as e:
+                print("web answer error", repr(e)[:200], flush=True)
+        raw = ask_gemini(prompt, history, media, mime, system=TG_SYSTEM, lite=True)
         reply, fid, filename = make_reply(raw)
         if not reply:
             reply = "माफ़ कीजिए, जवाब नहीं बन पाया। फिर से पूछिए।"

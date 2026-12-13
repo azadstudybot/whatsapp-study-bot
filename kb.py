@@ -5,6 +5,7 @@ built from the PDF books and the exported Google Docs notes; nothing here needs
 an embedding model or a network call, so it fits the free Render plan.
 """
 
+import glob
 import gzip
 import json
 import math
@@ -12,7 +13,14 @@ import os
 import re
 import threading
 
-KB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kb_index.json.gz")
+HERE = os.path.dirname(os.path.abspath(__file__))
+KB_PATH = os.path.join(HERE, "kb_index.json.gz")
+
+
+def _index_paths():
+    """His own books first, then any extra shards (IGNOU eGyanKosh, etc.)."""
+    paths = [KB_PATH] + sorted(glob.glob(os.path.join(HERE, "kb_extra_*.json.gz")))
+    return [p for p in paths if os.path.exists(p)]
 
 STOP = set("""
 का की के को से में पर और या तथा है हैं था थे थी हुआ हुई हुए यह वह ये वे जो कि तो भी
@@ -74,20 +82,70 @@ def _load():
         if _state["loaded"]:
             return
         try:
-            with gzip.open(KB_PATH, "rt", encoding="utf-8") as f:
-                data = json.load(f)
-            docs = data.get("docs") or []
-            chunks = data.get("chunks") or []
-            text = [c[1] for c in chunks]
+            docs, text, docidx = [], [], []
+            for path in _index_paths():
+                with gzip.open(path, "rt", encoding="utf-8") as f:
+                    data = json.load(f)
+                base = len(docs)
+                docs.extend(data.get("docs") or [])
+                for c in data.get("chunks") or []:
+                    docidx.append(c[0] + base)
+                    text.append(c[1])
             _state["docs"] = docs
             _state["text"] = text
-            _state["docidx"] = [c[0] for c in chunks]
+            _state["docidx"] = docidx
             _state["ltext"] = [t.lower() for t in text]
             _state["ltitle"] = [str(d.get("t") or "").lower() for d in docs]
             print("kb loaded: %d chunks, %d docs" % (len(text), len(docs)), flush=True)
         except Exception as e:
             print("kb load error:", repr(e)[:200], flush=True)
         _state["loaded"] = True
+
+
+# हिंदी सवाल -> अंग्रेज़ी शब्द (IGNOU की अंग्रेज़ी सामग्री से मिलाने के लिए)
+EXPAND_HI = {
+    "संविधान": ["constitution"], "संवैधानिक": ["constitutional"], "संशोधन": ["amendment"],
+    "संसद": ["parliament"], "राष्ट्रपति": ["president"], "प्रधानमंत्री": ["prime", "minister"],
+    "न्यायपालिका": ["judiciary"], "न्यायालय": ["court"], "विधायिका": ["legislature"],
+    "कार्यपालिका": ["executive"], "संघवाद": ["federalism", "federal"], "राज्य": ["state"],
+    "लोकतंत्र": ["democracy"], "चुनाव": ["election"], "मताधिकार": ["franchise", "suffrage"],
+    "पंचायत": ["panchayat"], "पंचायती": ["panchayati"], "अधिकार": ["rights"],
+    "मूल": ["fundamental"], "नीति": ["policy"], "प्रशासन": ["administration"],
+    "प्रशासनिक": ["administrative"], "सुशासन": ["governance"], "भ्रष्टाचार": ["corruption"],
+    "बजट": ["budget"], "लेखा": ["audit"], "कर": ["tax"],
+    "अर्थव्यवस्था": ["economy"], "आर्थिक": ["economic"], "विकास": ["development"],
+    "गरीबी": ["poverty"], "बेरोजगारी": ["unemployment"], "मुद्रास्फीति": ["inflation"],
+    "बैंक": ["bank"], "ब्याज": ["interest"], "कृषि": ["agriculture"], "उद्योग": ["industry"],
+    "व्यापार": ["trade"], "भूगोल": ["geography"], "जलवायु": ["climate"], "मानसून": ["monsoon"],
+    "नदी": ["river"], "पर्वत": ["mountain"], "मृदा": ["soil"], "वन": ["forest"],
+    "पर्यावरण": ["environment"], "प्रदूषण": ["pollution"], "जैव": ["biodiversity"],
+    "विविधता": ["diversity"], "ऊर्जा": ["energy"], "जनसंख्या": ["population"],
+    "इतिहास": ["history"], "स्वतंत्रता": ["freedom", "independence"], "आंदोलन": ["movement"],
+    "क्रांति": ["revolution"], "मुगल": ["mughal"], "ब्रिटिश": ["british"], "उपनिवेश": ["colonial"],
+    "राष्ट्रवाद": ["nationalism"], "समाजवाद": ["socialism"], "पूंजीवाद": ["capitalism"],
+    "नैतिकता": ["ethics"], "सत्यनिष्ठा": ["integrity"], "भावनात्मक": ["emotional"],
+    "अभिवृत्ति": ["attitude"], "नेतृत्व": ["leadership"], "संगठन": ["organisation", "organization"],
+    "प्रबंधन": ["management"], "सिद्धांत": ["theory", "principles"], "विचारक": ["thinkers"],
+    "सुरक्षा": ["security"], "आपदा": ["disaster"], "विज्ञान": ["science"],
+    "प्रौद्योगिकी": ["technology"], "तकनीक": ["technology"], "शिक्षा": ["education"],
+    "स्वास्थ्य": ["health"], "महिला": ["women"], "समाज": ["society"], "संस्कृति": ["culture"],
+    "अंतरराष्ट्रीय": ["international"], "संबंध": ["relations"], "विदेश": ["foreign"],
+    "सूचना": ["information"], "जानकारी": ["information"], "राजनीति": ["politics", "political"],
+    "राजनीतिक": ["political"], "शक्ति": ["power"], "समानता": ["equality"], "न्याय": ["justice"],
+    "कानून": ["law"], "अधिनियम": ["act"], "योजना": ["plan", "scheme"], "समिति": ["committee"],
+    "आयोग": ["commission"], "चुनावी": ["electoral"], "दल": ["party"], "संसदीय": ["parliamentary"],
+    "मंत्री": ["minister"], "सचिव": ["secretary"], "जनजाति": ["tribe"], "वर्ग": ["class"],
+    "जाति": ["caste"], "धर्म": ["religion"], "लिंग": ["gender"], "शहरीकरण": ["urbanisation"],
+    "वैश्वीकरण": ["globalisation"], "उदारीकरण": ["liberalisation"], "नियोजन": ["planning"],
+    "वित्त": ["finance"], "राजकोषीय": ["fiscal"], "निर्यात": ["export"], "आयात": ["import"],
+    "सिंचाई": ["irrigation"], "फसल": ["crop"], "खाद्य": ["food"], "पोषण": ["nutrition"],
+    "सौर": ["solar"], "नाभिकीय": ["nuclear"], "अंतरिक्ष": ["space"], "कंप्यूटर": ["computer"],
+    "साइबर": ["cyber"], "आतंकवाद": ["terrorism"], "सीमा": ["border"], "शांति": ["peace"],
+    "संधि": ["treaty"], "समझौता": ["agreement"], "रोजगार": ["employment"], "मानव": ["human"],
+    "अधिकारों": ["rights"], "कर्तव्य": ["duties"], "नागरिक": ["citizen"], "लोक": ["public"],
+    "सेवा": ["service"], "कर्मचारी": ["civil", "servant"], "नौकरशाही": ["bureaucracy"],
+    "दबाव": ["pressure"], "समूह": ["group"], "संघीय": ["federal"], "क्षेत्रीय": ["regional"],
+}
 
 
 def _terms(query, limit=14):
@@ -100,6 +158,10 @@ def _terms(query, limit=14):
         for extra in EXPAND.get(t, ()):
             if extra not in out:
                 out.append(extra)
+        for extra in EXPAND_HI.get(t, ()):
+            for piece in extra.split():
+                if piece not in out:
+                    out.append(piece)
     return out[:limit]
 
 

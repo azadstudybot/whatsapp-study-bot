@@ -24,3 +24,10 @@ Environment variables: GEMINI_API_KEY, STUDY_LINK_KEY, TELEGRAM_TOKEN, TELEGRAM_
     python3 build_kb.py /downloads
 
 नया `kb_index.json.gz` बन जाएगा - उसे commit करके Render पर deploy कीजिए। (pdftotext चाहिए: poppler-utils।)
+
+## IGNOU (eGyanKosh) की किताबें
+
+- `kb_extra_ignou.json.gz` - eGyanKosh से IGNOU के कोर्स और यूनिट (राजनीति विज्ञान और लोक प्रशासन से शुरुआत)। `kb.py` इसे `kb_index.json.gz` के साथ जोड़कर पढ़ता है, इसलिए नई श्रेणी जोड़ने पर पुरानी फ़ाइल छेड़नी नहीं पड़ती।
+- `fetch_ignou.py <handle>` - eGyanKosh का कोर्स पेज → ब्लॉक → यूनिट PDF उतारकर टेक्स्ट निकालता है (`/tmp/ignou/*.json`)।
+- `build_kb.py` का `build_ignou('/tmp/ignou', 'kb_extra_ignou.json.gz')` उनसे नया shard बनाता है।
+- ज़रूरी बात: eGyanKosh की हिंदी PDF में पुराना गैर-Unicode फ़ॉन्ट है, इसलिए उनका टेक्स्ट कचरा निकलता है। इसलिए अंग्रेज़ी वर्ज़न लिए जाते हैं; बॉट जवाब हिंदी में देता है।

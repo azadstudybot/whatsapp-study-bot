@@ -101,3 +101,27 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+def build_ignou(src_dir, out_path):
+    """eGyanKosh unit texts -> one extra index shard."""
+    import glob
+    docs, chunks = [], []
+    total = 0
+    for path in sorted(glob.glob(os.path.join(src_dir, "*.json"))):
+        try:
+            data = json.load(open(path, encoding="utf-8"))
+        except Exception:
+            continue
+        if isinstance(data, list):
+            data = {"course": os.path.basename(path), "units": data}
+        course = data.get("course") or os.path.basename(path)
+        for unit in data.get("units") or []:
+            text = clean(unit.get("text") or "")
+            if len(text) < 500:
+                continue
+            total += len(text)
+            add(docs, chunks, "%s - %s" % (course, unit.get("title") or ""), course, "ignou", None, text)
+    with gzip.open(out_path, "wt", encoding="utf-8", compresslevel=9) as f:
+        json.dump({"docs": docs, "chunks": chunks}, f, ensure_ascii=False, separators=(",", ":"))
+    print("ignou shard: %d chunks, %d chars, %d gz bytes" % (len(chunks), total, os.path.getsize(out_path)))

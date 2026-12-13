@@ -105,7 +105,7 @@ KB_NOTE = """
 किसी किताब, इकाई, पेज, वेबसाइट, स्रोत या लिंक का नाम जवाब में मत लिखिए, और यह भी मत कहिए कि यह जानकारी कहाँ से ली जा सकती है। सिर्फ़ काम की बात लिखिए।
 कुछ अंश अंग्रेज़ी में हो सकते हैं - उनका जवाब भी हिंदी में ही दें, और ज़रूरी अंग्रेज़ी शब्द के साथ उसका हिंदी अर्थ भी लिखें।
 जवाब दो-तीन पैराग्राफ या ज़रूरत हो तो उससे ज़्यादा हो, हर वाक्य सीधा और साफ़। तालिका, तारे, हैश और इमोजी न लगाइए।
-किताब में नहीं मिला - यह सिर्फ़ तब लिखिए जब दिए गए अंशों में सवाल की कोई भी बात न हो।
+अगर दिए गए अंशों में सवाल की कोई बात न हो तो पहली पंक्ति में सिर्फ़ यह लिखिए: किताब में नहीं मिला। उसके बाद सामान्य जानकारी से पूरा और विस्तृत जवाब दीजिए, मना मत कीजिए।
 """
 
 
@@ -3309,6 +3309,16 @@ def tg_handle(update):
                 print("web answer error", repr(e)[:200], flush=True)
         raw = ask_gemini(prompt, history, media, mime, system=TG_SYSTEM, lite=True)
         reply, fid, filename = make_reply(raw)
+        if live and kb_hits and reply and any(w in reply[:300] for w in ("किताब में नहीं मिला", "अंशों में नहीं", "अंशों में इसका", "अंशों में इस सवाल")):
+            try:
+                res = live.answer([c for c, _ in _clients()], LIVE_MODELS, kb_query)
+                if res.get("ok"):
+                    reply = live.format_reply(res)
+                    fid = None
+                    filename = None
+                    print("book miss, answered from web", res.get("model"), flush=True)
+            except Exception as e:
+                print("web fallback error", repr(e)[:200], flush=True)
         if not reply:
             reply = "माफ़ कीजिए, जवाब नहीं बन पाया। फिर से पूछिए।"
         tg_send_text(chat_id, reply)

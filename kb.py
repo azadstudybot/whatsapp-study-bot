@@ -155,6 +155,14 @@ EXPAND_HI = {
     "लोहा": ["iron"], "कोयला": ["coal"], "पेट्रोलियम": ["petroleum"], "वनस्पति": ["vegetation"],
     "प्रवास": ["migration"], "नगरीकरण": ["urbanisation"], "ग्रामीण": ["rural"], "गरीब": ["poor"],
     "व्यवसाय": ["occupation"], "मुद्रा": ["currency"], "साख": ["credit"], "सहकारी": ["cooperative"],
+    "मांग": ["demand"], "आपूर्ति": ["supply"], "कीमत": ["price"], "बाज़ार": ["market"],
+    "बाजार": ["market"], "उपभोक्ता": ["consumer"], "उत्पादन": ["production"], "लागत": ["cost"],
+    "प्रतिस्पर्धा": ["competition"], "एकाधिकार": ["monopoly"], "सकल": ["gross"],
+    "आय": ["income"], "विनिमय": ["exchange"], "ऋण": ["debt"], "बचत": ["saving"],
+    "निवेश": ["investment"], "कराधान": ["taxation"], "सब्सिडी": ["subsidy"],
+    "सतत": ["sustainable"], "वृद्धि": ["growth"], "मुद्रास्फीतिकारी": ["inflationary"],
+    "जैविक": ["biological"], "पारिस्थितिकी": ["ecology"], "पारिस्थितिक": ["ecological"],
+    "पारिस्थितिकीय": ["ecosystem"], "पारितंत्र": ["ecosystem"], "अपशिष्ट": ["waste"],
 }
 
 

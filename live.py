@@ -1,1 +1,217 @@
-IiIi4KSH4KSC4KSf4KSw4KSo4KWH4KSfIOCkuOClhyDgpKTgpL7gpJzgpLzgpL4g4KSU4KSwIOCkteCkv+CkuOCljeCkpOClg+CkpCDgpJzgpLXgpL7gpKzgpaQKCkdvb2dsZSBTZWFyY2ggZ3JvdW5kaW5nIOCkh+CkuCDgpJbgpL7gpKTgpYcg4KSV4KWHIOCkruClgeCkq+CkvOCljeCkpCDgpLjgpY3gpKTgpLAg4KSq4KSwIOCkleCkvuCkriDgpKjgpLngpYDgpIIg4KSV4KSw4KSk4KS+IChHZW1pbmkgMwrgpKrgpLAgMCDgpIXgpKjgpYHgpLDgpYvgpKcg4KSq4KWN4KSw4KSk4KS/IOCkpuCkv+CkqCwg4KSU4KSwIDIueCDgpK7gpYngpKHgpLIg4KSo4KSPIOCkieCkquCkr+Cli+Ckl+CkleCksOCljeCkpOCkvuCkk+CkgiDgpJXgpYsg4KSs4KSC4KSmIOCkueCliOCkgiksIOCkh+CkuOCksuCkv+CkjyDgpJbgpYvgpJwK4KS44KWA4KSn4KWHIOCkr+CkueCkvuCkgSDgpLjgpYcg4KS54KWL4KSk4KWAIOCkueCliDogR29vZ2xlIE5ld3MgUlNTIOCklOCksCDgpLXgpL/gpJXgpL/gpKrgpYDgpKHgpL/gpK/gpL7gpaQg4KSu4KWJ4KSh4KSyIOCkieCkuOClgCDgpLjgpL7gpK7gpJfgpY3gpLDgpYAg4KS44KWHCuCkteCkv+CkuOCljeCkpOClg+CkpCDgpLngpL/gpILgpKbgpYAg4KSc4KS14KS+4KSsIOCksuCkv+CkluCkpOCkviDgpLngpYjgpaQKCuCkhuCknOCkvOCkvuCkpiDgpJXgpL4g4KSo4KS/4KSw4KWN4KSm4KWH4KS2OiDgpJzgpLXgpL7gpKwg4KSu4KWH4KSCIOCkleCkv+CkuOClgCDgpLjgpY3gpLDgpYvgpKQsIOCkteClh+CkrOCkuOCkvuCkh+Cknywg4KSV4KS/4KSk4KS+4KSsIOCkr+CkviDgpLLgpL/gpILgpJUg4KSV4KS+IOCkqOCkvuCkriDgpKjgpLngpYDgpIIK4KSG4KSo4KS+IOCkmuCkvuCkueCkv+Ckjywg4KSU4KSwIOCkr+CkuSDgpK3gpYAg4KSo4KS54KWA4KSCIOCkleCkueCkqOCkviDgpJXgpL8g4KSc4KS+4KSo4KSV4KS+4KSw4KWAIOCkleCkueCkvuCkgSDgpLjgpYcg4KSy4KWAIOCknOCkviDgpLjgpJXgpKTgpYAg4KS54KWI4KWkIOCkuOCkv+CksOCljeCkq+CkvCDgpJXgpL7gpK4K4KSV4KWAIOCkrOCkvuCkpCwg4KS14KS/4KS44KWN4KSk4KS+4KSwIOCkuOClh+ClpAoiIiIKCmltcG9ydCBkYXRldGltZQppbXBvcnQgcmUKaW1wb3J0IHVybGxpYi5wYXJzZQoKaW1wb3J0IHJlcXVlc3RzCgpVQSA9ICJBemFkU3R1ZHlCb3QvMS4wIChwZXJzb25hbCBzdHVkeSBhc3Npc3RhbnQ7IGNvbnRhY3QgYXprdW1hcjQ0NDRAZ21haWwuY29tKSIKVElNRU9VVCA9IDEyCgpCQVNFX1JVTEVTID0gIiIiCuCkhuCkqiDgpIbgpJzgpLzgpL7gpKYg4KSV4KWHIOCkuOCkueCkvuCkr+CklSDgpLngpYjgpILgpaQg4KS14KS5IOCkquClguCksOCljeCkoyDgpKbgpYPgpLfgpY3gpJ/gpL/gpKzgpL7gpKfgpL/gpKQg4KS54KWI4KSCIOCklOCksCDgpLjgpY3gpJXgpY3gpLDgpYDgpKgg4KSw4KWA4KSh4KSwIOCkuOClhyDgpKrgpKLgpLzgpKTgpYcg4KS54KWI4KSCLCDgpIfgpLjgpLLgpL/gpI8g4KS44KSw4KSyIOCkueCkv+CkguCkpuClgCDgpK7gpYfgpIIg4KSb4KWL4KSf4KWHIOCkteCkvuCkleCljeCkryDgpLLgpL/gpJbgpL/gpI/gpaQKCuCkuOCkrOCkuOClhyDgpJzgpLzgpLDgpYLgpLDgpYAg4KSo4KS/4KSv4KSuOiDgpJzgpLXgpL7gpKwg4KSu4KWH4KSCIOCkleCkv+CkuOClgCDgpLjgpY3gpLDgpYvgpKQsIOCkteClh+CkrOCkuOCkvuCkh+Cknywg4KSF4KSW4KSs4KS+4KSwLCDgpJXgpL/gpKTgpL7gpKwsIOCksuClh+CkluCklSwg4KS44KSC4KS44KWN4KSl4KS+IOCkr+CkviDgpLLgpL/gpILgpJUg4KSV4KS+IOCkqOCkvuCkriDgpJXgpK3gpYAg4KSu4KSkIOCksuCkv+CkluCkv+Ckj+ClpCAi4KS44KWN4KSw4KWL4KSkOiIsICLgpLjgpL7gpK3gpL7gpLAiLCAi4KSv4KS54KS+4KSBIOCkuOClhyDgpKbgpYfgpJbgpYfgpIIiLCAi4KSH4KS4IOCkteClh+CkrOCkuOCkvuCkh+CknyDgpKrgpLAiIOCknOCliOCkuOClgCDgpJXgpYvgpIgg4KSs4KS+4KSkIOCkruCkpCDgpLLgpL/gpJbgpL/gpI/gpaQg4KS44KS/4KSw4KWN4KSr4KS8IOCkleCkvuCkriDgpJXgpYAg4KSc4KS+4KSo4KSV4KS+4KSw4KWAIOCksuCkv+CkluCkv+Ckjywg4KSc4KWI4KS44KWHIOCkleCli+CkiCDgpLbgpL/gpJXgpY3gpLfgpJUg4KS44KSu4KSd4KS+4KSk4KS+IOCkueCliOClpArgpKTgpL7gpLLgpL/gpJXgpL4sIOCkpOCkvuCksOClhywg4KS54KWI4KS2LCDgpIfgpK7gpYvgpJzgpYAg4KSU4KSwIOCkleCkoeCkvOCkv+Ckr+CkvuCkgSDgpKgg4KSy4KSX4KS+4KSH4KSP4KWkCuCknOCkteCkvuCkrCDgpLXgpL/gpLjgpY3gpKTgpYPgpKQg4KS54KWLOiDgpKbgpYst4KSk4KWA4KSoIOCkm+Cli+Ckn+ClhyDgpKrgpYjgpLDgpL7gpJfgpY3gpLDgpL7gpKsg4KSv4KS+IOCknOCkvOCksOClguCksOCkpCDgpLngpYsg4KSk4KWLIOCkieCkuOCkuOClhyDgpJzgpLzgpY3gpK/gpL7gpKbgpL7gpaQg4KS54KSwIOCkteCkvuCkleCljeCkryDgpLjgpYDgpKfgpL4g4KSU4KSwIOCkuOCkvuCkq+CkvOClpArgpJzgpYsg4KSc4KS+4KSo4KSV4KS+4KSw4KWAIOCkqOClgOCkmuClhyDgpKbgpYAg4KSX4KSIIOCkuOCkvuCkruCkl+CljeCksOClgCDgpK7gpYfgpIIg4KSo4KS54KWA4KSCIOCkueCliCwg4KSJ4KS44KWHIOCkquCkleCljeCkleCkviDgpKTgpKXgpY3gpK8g4KSs4KSo4KS+4KSV4KSwIOCkruCkpCDgpLLgpL/gpJbgpL/gpI/gpaQKIiIiCgpDVVJSRU5UX1NZU1RFTSA9IEJBU0VfUlVMRVMgKyAiIiIK4KSv4KS5IOCkuOCkteCkvuCksiDgpIbgpJwg4KSV4KWAIOCkpOCkvuCknOCkvOCkviDgpJzgpL7gpKjgpJXgpL7gpLDgpYAg4KSV4KS+IOCkueCliOClpAoxLiDgpLjgpL/gpLDgpY3gpKvgpLwg4KSo4KWA4KSa4KWHIOCkpuClgCDgpJfgpIgg4KSW4KWL4KScIOCkruClh+CkgiDgpJzgpYsg4KSu4KS/4KSy4KS+IOCkueCliCDgpLXgpLngpYAg4KSy4KS/4KSW4KS/4KSP4KWkIOCkr+CkvuCkpiDgpLjgpYcg4KSV4KWL4KSIIOCkpOCkvuCksOClgOCkliwg4KS14KWI4KSV4KWH4KSC4KS44KWALCDgpLjgpILgpJbgpY3gpK/gpL4g4KSv4KS+IOCkqOCkvuCkriDgpKgg4KSy4KS/4KSW4KS/4KSP4KWkCjIuIOCkqOCljOCkleCksOClgCwg4KSt4KSw4KWN4KSk4KWALCDgpIbgpLXgpYfgpKbgpKgg4KSV4KWAIOCkheCkguCkpOCkv+CkriDgpKTgpL/gpKXgpL8sIOCkquCksOClgOCkleCljeCkt+CkviDgpKTgpL/gpKXgpL8g4KSU4KSwIOCksOCkv+CknOCkvOCksuCljeCknyDgpK7gpYfgpIIg4KSk4KS+4KSw4KWA4KSWIOCkquClguCksOClgCDgpLLgpL/gpJbgpL/gpI/gpaQKMy4g4KSF4KSX4KSwIOCkluCli+CknCDgpK7gpYfgpIIg4KSt4KSw4KWL4KS44KWH4KSu4KSC4KSmIOCknOCkteCkvuCkrCDgpKgg4KSu4KS/4KSy4KWHIOCkpOCliyDgpLjgpL7gpKvgpLwg4KSy4KS/4KSW4KS/4KSPOiAi4KSG4KScIOCkleClgCDgpJzgpL7gpIHgpJog4KSu4KWH4KSCIOCkh+CkuOCkleCkviDgpKrgpJXgpY3gpJXgpL4g4KSc4KS14KS+4KSsIOCkqOCkueClgOCkgiDgpK7gpL/gpLLgpL7gpaQiIOCkleClgeCkmyDgpK3gpYAg4KSF4KSC4KSm4KS+4KSc4KS84KWHIOCkuOClhyDgpKgg4KSy4KS/4KSW4KS/4KSP4KWkCjQuIOCknOCkteCkvuCkrCDgpJXgpYcg4KSF4KSC4KSkIOCkruClh+CkgiDgpI/gpJUg4KSq4KSC4KSV4KWN4KSk4KS/OiDgpJzgpL7gpIHgpJog4KSV4KWAIOCkpOCkvuCksOClgOCkljogPOCkhuCknCDgpJXgpYAg4KSk4KS+4KSw4KWA4KSWPuClpAoiIiIKCkRFVEFJTF9TWVNURU0gPSBCQVNFX1JVTEVTICsgIiIiCuCkr+CkuSDgpLjgpLXgpL7gpLIg4KSq4KSi4KS84KS+4KSIIOCkr+CkviDgpLjgpL7gpK7gpL7gpKjgpY3gpK8g4KSc4KS+4KSo4KSV4KS+4KSw4KWAIOCkleCkviDgpLngpYjgpaQKMS4g4KSo4KWA4KSa4KWHIOCkhuCknOCkvOCkvuCkpiDgpJXgpYAg4KSV4KS/4KSk4KS+4KSs4KWL4KSCIOCkleClhyDgpIXgpILgpLYgKOCkheCkl+CksCDgpLngpYjgpIIpIOCklOCksCDgpIfgpILgpJ/gpLDgpKjgpYfgpJ8g4KS44KWHIOCkruCkv+CksuClgCDgpLjgpL7gpK7gpJfgpY3gpLDgpYAg4KSm4KWAIOCkl+CkiCDgpLngpYjgpaQg4KSq4KS54KSy4KWHIOCkleCkv+CkpOCkvuCkrOCli+CkgiDgpJXgpYcg4KSF4KSC4KS24KWL4KSCIOCkuOClhyDgpJzgpLXgpL7gpKwg4KSV4KWAIOCkrOClgeCkqOCkv+Ckr+CkvuCkpiDgpKzgpKjgpL7gpIfgpI8sIOCkq+Ckv+CksCDgpKzgpL7gpJXgpYAg4KS44KS+4KSu4KSX4KWN4KSw4KWAIOCkuOClhyDgpIngpLjgpYcg4KSq4KWC4KSw4KS+IOCklOCksCDgpLXgpL/gpLjgpY3gpKTgpYPgpKQg4KSV4KWA4KSc4KS/4KSP4KWkCjIuIOCkieCkpuCkvuCkueCksOCkoyDgpKbgpYfgpJXgpLAg4KS44KSu4KSd4KS+4KSH4KSP4KWkIOCknOCliyDgpKzgpL7gpKQg4KS44KS+4KSu4KSX4KWN4KSw4KWAIOCkruClh+CkgiDgpKjgpLngpYDgpIIg4KS54KWIIOCkieCkuOClhyDgpIngpKbgpL7gpLngpLDgpKMg4KSV4KWHIOCksOClguCkqiDgpK7gpYfgpIIg4KS54KWAIOCkleCkueCkv+Ckjywg4KSk4KSl4KWN4KSvIOCkleClgCDgpKTgpLDgpLkg4KSo4KS54KWA4KSC4KWkCjMuIOCkheCkl+CksCDgpLjgpLXgpL7gpLIg4KSV4KS+IOCknOCkteCkvuCkrCDgpJXgpLngpYDgpIIg4KSoIOCkruCkv+CksuClhyDgpKTgpYsg4KS44KS+4KSr4KS8IOCksuCkv+CkluCkv+CkjyDgpJXgpL8g4KSH4KS4IOCkrOCkvuCksCDgpLjgpL7gpK7gpJfgpY3gpLDgpYAg4KSo4KS54KWA4KSCIOCkruCkv+CksuClgOClpAoiIiIKCkNVUlJFTlRfV09SRFMgPSBbCiAgICAi4KSo4KWM4KSV4KSw4KWAIiwgIuCkqOCljOCkleCksOCkv+Ckr+CkvuCkgSIsICLgpKjgpYzgpJXgpLDgpL/gpK/gpL7gpIIiLCAi4KSt4KSw4KWN4KSk4KWAIiwgIuCkreCksOCljeCkpOCkv+Ckr+CkvuCkgSIsICLgpK3gpLDgpY3gpKTgpL/gpK/gpL7gpIIiLCAi4KS14KWI4KSV4KWH4KSC4KS44KWAIiwgInZhY2FuY3kiLAogICAgIuCkhuCkteClh+CkpuCkqCIsICLgpIXgpILgpKTgpL/gpK4g4KSk4KS/4KSl4KS/IiwgIuCkhuCkluCkv+CksOClgCDgpKTgpL7gpLDgpYDgpJYiLCAibGFzdCBkYXRlIiwgIuCkhuCkteClh+CkpuCkqCDgpKTgpL/gpKXgpL8iLCAi4KSq4KSw4KWA4KSV4KWN4KS34KS+IOCkpOCkv+CkpeCkvyIsCiAgICAi4KSP4KSh4KSu4KS/4KSfIOCkleCkvuCksOCljeCkoSIsICJhZG1pdCBjYXJkIiwgIuCksOCkv+CknOCkvOCksuCljeCknyIsICLgpLDgpL/gpJzgpLLgpY3gpJ8iLCAicmVzdWx0IiwgIuCkquCksOCkv+Cko+CkvuCkriIsICLgpIngpKTgpY3gpKTgpLAg4KSV4KWB4KSC4KSc4KWAIiwKICAgICJhbnN3ZXIga2V5IiwgIuCkuOCkv+CksuClh+CkrOCkuCDgpJzgpL7gpLDgpYAiLCAi4KSF4KSn4KS/4KS44KWC4KSa4KSo4KS+IiwgIm5vdGlmaWNhdGlvbiIsICLgpLjgpK7gpLjgpL7gpK7gpK/gpL/gpJUiLCAiY3VycmVudCBhZmZhaXJzIiwKICAgICLgpKTgpL7gpJzgpLzgpL4g4KSW4KSs4KSwIiwgIuCkpOCkvuCknOCkviDgpJbgpKzgpLAiLCAi4KSG4KScIOCkleClgCDgpJbgpKzgpLAiLCAi4KSG4KScIOCkleCkviIsICLgpIfgpLgg4KS54KSr4KWN4KSk4KWHIiwgIuCkh+CkuCDgpLngpKvgpLzgpY3gpKTgpYciLCAi4KSH4KS4IOCkruCkueClgOCkqOClhyIsCiAgICAi4KSV4KSyIOCkleCkviIsICJsYXRlc3QgbmV3cyIsICJuZXdzIiwgIuCkluCkrOCksCIsICLgpJXgpLDgpILgpJ8g4KSF4KSr4KWH4KSv4KSw4KWN4KS4IiwgIuCkleCksOClh+CkguCknyDgpIXgpKvgpYfgpK/gpLDgpY3gpLgiLCAi4KSF4KSq4KSh4KWH4KSfIiwKICAgICLgpK/gpYvgpJzgpKjgpL4g4KSV4KSsIiwgIuCkleCkrCDgpKTgpJUiLCAi4KSk4KS+4KSw4KWA4KSWIOCkrOCkpOCkvuCkkyIsICLgpJXgpYzgpKgg4KS44KWAIOCkreCksOCljeCkpOClgCIsICLgpJXgpYzgpKgg4KS44KWAIOCkqOCljOCkleCksOClgCIsCiAgICAi4KSt4KS+4KS1IiwgIuCksOClh+CknyIsICLgpKbgpL7gpK4iLCAicHJpY2UiLCAicmF0ZSIsICLgpK7gpYzgpLjgpK4iLCAid2VhdGhlciIsICLgpIbgpJwg4KSV4KWN4KSv4KS+IiwgIuCkheCkreClgCDgpJXgpY3gpK/gpL4iLAogICAgIuCkuOCli+CkqOCkviIsICLgpJrgpL7gpILgpKbgpYAiLCAi4KSq4KWH4KSf4KWN4KSw4KWL4KSyIiwgIuCkoeClgOCknOCksiIsICLgpLbgpYfgpK/gpLAg4KSs4KS+4KSc4KS+4KSwIiwgIuCkuOClh+CkguCkuOClh+CkleCljeCkuCIsICLgpKjgpL/gpKvgpY3gpJ/gpYAiLApdCgoKZGVmIGlzX2N1cnJlbnRfcXVlc3Rpb24odGV4dCk6CiAgICAiIiLgpJXgpY3gpK/gpL4g4KSv4KS5IOCkuOCkteCkvuCksiDgpIbgpJwg4KSV4KWAIOCkpOCkvuCknOCkvOCkviDgpJzgpL7gpKjgpJXgpL7gpLDgpYAg4KSu4KS+4KSB4KSX4KSk4KS+IOCkueCliD8iIiIKICAgIGlmIG5vdCB0ZXh0OgogICAgICAgIHJldHVybiBGYWxzZQogICAgbG93ID0gdGV4dC5sb3dlcigpCiAgICByZXR1cm4gYW55KHcgaW4gbG93IGZvciB3IGluIENVUlJFTlRfV09SRFMpCgoKZGVmIHRvZGF5X2lzdCgpOgogICAgbm93ID0gZGF0ZXRpbWUuZGF0ZXRpbWUudXRjbm93KCkgKyBkYXRldGltZS50aW1lZGVsdGEoaG91cnM9NSwgbWludXRlcz0zMCkKICAgIHJldHVybiBub3cuc3RyZnRpbWUoIiVkLSVtLSVZIikKCgpkZWYgX2NsZWFuKHQpOgogICAgdCA9IHJlLnN1YihyIjxbXj5dKz4iLCAiIiwgdCBvciAiIikKICAgIHQgPSAodC5yZXBsYWNlKCImYW1wOyIsICImIikucmVwbGFjZSgiJnF1b3Q7IiwgJyInKS5yZXBsYWNlKCImIzM5OyIsICInIikKICAgICAgICAgLnJlcGxhY2UoIiZsdDsiLCAiPCIpLnJlcGxhY2UoIiZndDsiLCAiPiIpLnJlcGxhY2UoIiZuYnNwOyIsICIgIikpCiAgICByZXR1cm4gcmUuc3ViKHIiXHMrIiwgIiAiLCB0KS5zdHJpcCgpCgoKZGVmIG5ld3NfaXRlbXMocXVlcnksIGxpbWl0PTYpOgogICAgIiIiR29vZ2xlIE5ld3MgUlNTIOCkuOClhyDgpKTgpL7gpJzgpLzgpL4g4KSW4KSs4KSw4KWH4KSC4KWkIiIiCiAgICB1cmwgPSAoImh0dHBzOi8vbmV3cy5nb29nbGUuY29tL3Jzcy9zZWFyY2g/cT0iICsgdXJsbGliLnBhcnNlLnF1b3RlKHF1ZXJ5KSArCiAgICAgICAgICAgIiZobD1oaSZnbD1JTiZjZWlkPUlOOmhpIikKICAgIHRyeToKICAgICAgICByID0gcmVxdWVzdHMuZ2V0KHVybCwgaGVhZGVycz17IlVzZXItQWdlbnQiOiBVQX0sIHRpbWVvdXQ9VElNRU9VVCkKICAgICAgICBpZiByLnN0YXR1c19jb2RlICE9IDIwMDoKICAgICAgICAgICAgcmV0dXJuIFtdCiAgICAgICAgb3V0ID0gW10KICAgICAgICBmb3IgaXRlbSBpbiByZS5maW5kYWxsKHIiPGl0ZW0+KC4qPyk8L2l0ZW0+Iiwgci50ZXh0LCByZS5TKVs6bGltaXRdOgogICAgICAgICAgICB0aXRsZSA9IHJlLnNlYXJjaChyIjx0aXRsZT4oLio/KTwvdGl0bGU+IiwgaXRlbSwgcmUuUykKICAgICAgICAgICAgcHViID0gcmUuc2VhcmNoKHIiPHB1YkRhdGU+KC4qPyk8L3B1YkRhdGU+IiwgaXRlbSwgcmUuUykKICAgICAgICAgICAgZGVzYyA9IHJlLnNlYXJjaChyIjxkZXNjcmlwdGlvbj4oLio/KTwvZGVzY3JpcHRpb24+IiwgaXRlbSwgcmUuUykKICAgICAgICAgICAgb3V0LmFwcGVuZCh7CiAgICAgICAgICAgICAgICAidGl0bGUiOiBfY2xlYW4odGl0bGUuZ3JvdXAoMSkgaWYgdGl0bGUgZWxzZSAiIiksCiAgICAgICAgICAgICAgICAiZGF0ZSI6IF9jbGVhbihwdWIuZ3JvdXAoMSkgaWYgcHViIGVsc2UgIiIpLAogICAgICAgICAgICAgICAgImRlc2MiOiBfY2xlYW4oZGVzYy5ncm91cCgxKSBpZiBkZXNjIGVsc2UgIiIpWzo0MDBdLAogICAgICAgICAgICB9KQogICAgICAgIHJldHVybiBbeCBmb3IgeCBpbiBvdXQgaWYgeFsidGl0bGUiXV0KICAgIGV4Y2VwdCBFeGNlcHRpb24gYXMgZToKICAgICAgICBwcmludCgibmV3cyBmZXRjaCBlcnJvciIsIHJlcHIoZSlbOjE2MF0sIGZsdXNoPVRydWUpCiAgICAgICAgcmV0dXJuIFtdCgoKZGVmIHdpa2lfcGFnZXMocXVlcnksIGxpbWl0PTMsIGNoYXJzPTI4MDApOgogICAgIiIi4KS14KS/4KSV4KS/4KSq4KWA4KSh4KS/4KSv4KS+ICjgpLngpL/gpILgpKbgpYAsIOCkq+Ckv+CksCDgpIXgpILgpJfgpY3gpLDgpYfgpJzgpLzgpYApIOCkuOClhyDgpLXgpL/gpLjgpY3gpKTgpYPgpKQg4KS44KS+4KSu4KSX4KWN4KSw4KWA4KWkIiIiCiAgICBvdXQgPSBbXQogICAgZm9yIGxhbmcgaW4gKCJoaSIsICJlbiIpOgogICAgICAgIHRyeToKICAgICAgICAgICAgcyA9IHJlcXVlc3RzLmdldCgKICAgICAgICAgICAgICAgICJodHRwczovLyVzLndpa2lwZWRpYS5vcmcvdy9hcGkucGhwIiAlIGxhbmcsCiAgICAgICAgICAgICAgICBwYXJhbXM9eyJhY3Rpb24iOiAicXVlcnkiLCAibGlzdCI6ICJzZWFyY2giLCAic3JzZWFyY2giOiBxdWVyeSwKICAgICAgICAgICAgICAgICAgICAgICAgImZvcm1hdCI6ICJqc29uIiwgInNybGltaXQiOiBsaW1pdH0sCiAgICAgICAgICAgICAgICBoZWFkZXJzPXsiVXNlci1BZ2VudCI6IFVBfSwgdGltZW91dD1USU1FT1VUKQogICAgICAgICAgICBpZiBzLnN0YXR1c19jb2RlICE9IDIwMDoKICAgICAgICAgICAgICAgIGNvbnRpbnVlCiAgICAgICAgICAgIHRpdGxlcyA9IFt4WyJ0aXRsZSJdIGZvciB4IGluIHMuanNvbigpLmdldCgicXVlcnkiLCB7fSkuZ2V0KCJzZWFyY2giLCBbXSldCiAgICAgICAgZXhjZXB0IEV4Y2VwdGlvbiBhcyBlOgogICAgICAgICAgICBwcmludCgid2lraSBzZWFyY2ggZXJyb3IiLCBsYW5nLCByZXByKGUpWzoxMjBdLCBmbHVzaD1UcnVlKQogICAgICAgICAgICBjb250aW51ZQogICAgICAgIGZvciB0IGluIHRpdGxlc1s6bGltaXRdOgogICAgICAgICAgICB0cnk6CiAgICAgICAgICAgICAgICBlID0gcmVxdWVzdHMuZ2V0KAogICAgICAgICAgICAgICAgICAgICJodHRwczovLyVzLndpa2lwZWRpYS5vcmcvdy9hcGkucGhwIiAlIGxhbmcsCiAgICAgICAgICAgICAgICAgICAgcGFyYW1zPXsiYWN0aW9uIjogInF1ZXJ5IiwgInByb3AiOiAiZXh0cmFjdHMiLCAiZXhwbGFpbnRleHQiOiAxLAogICAgICAgICAgICAgICAgICAgICAgICAgICAgInRpdGxlcyI6IHQsICJmb3JtYXQiOiAianNvbiIsICJyZWRpcmVjdHMiOiAxfSwKICAgICAgICAgICAgICAgICAgICBoZWFkZXJzPXsiVXNlci1BZ2VudCI6IFVBfSwgdGltZW91dD1USU1FT1VUKQogICAgICAgICAgICAgICAgaWYgZS5zdGF0dXNfY29kZSAhPSAyMDA6CiAgICAgICAgICAgICAgICAgICAgY29udGludWUKICAgICAgICAgICAgICAgIGZvciBfLCBwIGluIGUuanNvbigpLmdldCgicXVlcnkiLCB7fSkuZ2V0KCJwYWdlcyIsIHt9KS5pdGVtcygpOgogICAgICAgICAgICAgICAgICAgIHR4dCA9IChwLmdldCgiZXh0cmFjdCIpIG9yICIiKS5zdHJpcCgpCiAgICAgICAgICAgICAgICAgICAgaWYgbGVuKHR4dCkgPiAyMDA6CiAgICAgICAgICAgICAgICAgICAgICAgIG91dC5hcHBlbmQoeyJ0aXRsZSI6IHAuZ2V0KCJ0aXRsZSIpIG9yIHQsICJ0ZXh0IjogdHh0WzpjaGFyc119KQogICAgICAgICAgICBleGNlcHQgRXhjZXB0aW9uIGFzIGV4OgogICAgICAgICAgICAgICAgcHJpbnQoIndpa2kgZXh0cmFjdCBlcnJvciIsIGxhbmcsIHJlcHIoZXgpWzoxMjBdLCBmbHVzaD1UcnVlKQogICAgICAgIGlmIG91dDoKICAgICAgICAgICAgYnJlYWsKICAgIHJldHVybiBvdXQKCgpkZWYgcmVzZWFyY2gocXVlcnksIHdhbnRfbmV3cz1Ob25lKToKICAgIGlmIHdhbnRfbmV3cyBpcyBOb25lOgogICAgICAgIHdhbnRfbmV3cyA9IGlzX2N1cnJlbnRfcXVlc3Rpb24ocXVlcnkpCiAgICBuZXdzID0gbmV3c19pdGVtcyhxdWVyeSkgaWYgd2FudF9uZXdzIGVsc2UgW10KICAgIHBhZ2VzID0gd2lraV9wYWdlcyhxdWVyeSwgbGltaXQ9MiBpZiB3YW50X25ld3MgZWxzZSAzKQogICAgcmV0dXJuIHsibmV3cyI6IG5ld3MsICJ3aWtpIjogcGFnZXMsICJjdXJyZW50IjogYm9vbCh3YW50X25ld3MpfQoKCmRlZiBfbWF0ZXJpYWwocmVzKToKICAgIHBhcnRzID0gW10KICAgIGlmIHJlc1sibmV3cyJdOgogICAgICAgIHBhcnRzLmFwcGVuZCgi4KSk4KS+4KSc4KS84KS+IOCkluCkrOCksOCli+CkgiDgpJXgpYAg4KS44KWB4KSw4KWN4KSW4KS/4KSv4KS+4KSBOiIpCiAgICAgICAgZm9yIG4gaW4gcmVzWyJuZXdzIl06CiAgICAgICAgICAgIGxpbmUgPSAiLSAlcyAoJXMpIiAlIChuWyJ0aXRsZSJdLCBuWyJkYXRlIl0pCiAgICAgICAgICAgIGlmIG4uZ2V0KCJkZXNjIik6CiAgICAgICAgICAgICAgICBsaW5lICs9ICIgOjogIiArIG5bImRlc2MiXQogICAgICAgICAgICBwYXJ0cy5hcHBlbmQobGluZSkKICAgIGZvciBwIGluIHJlc1sid2lraSJdOgogICAgICAgIHBhcnRzLmFwcGVuZCgi4KSc4KS+4KSo4KSV4KS+4KSw4KWAICglcyk6XG4lcyIgJSAocFsidGl0bGUiXSwgcFsidGV4dCJdKSkKICAgIHJldHVybiAiXG4iLmpvaW4ocGFydHMpCgoKZGVmIGJ1aWxkX3Byb21wdChxdWVyeSwgcmVzLCBrYl9ibG9jaz1Ob25lKToKICAgIHN5c19ydWxlID0gQ1VSUkVOVF9TWVNURU0gaWYgcmVzWyJjdXJyZW50Il0gZWxzZSBERVRBSUxfU1lTVEVNCiAgICBjaHVua3MgPSBbc3lzX3J1bGUsICLgpIbgpJwg4KSV4KWAIOCkpOCkvuCksOClgOCkljogIiArIHRvZGF5X2lzdCgpXQogICAgaWYga2JfYmxvY2s6CiAgICAgICAgY2h1bmtzLmFwcGVuZCgi4KSV4KS/4KSk4KS+4KSs4KWL4KSCIOCkuOClhyDgpIXgpILgpLY6XG4iICsga2JfYmxvY2spCiAgICBtYXQgPSBfbWF0ZXJpYWwocmVzKQogICAgY2h1bmtzLmFwcGVuZCgoIuCkluCli+CknCDgpK7gpYfgpIIg4KSu4KS/4KSy4KWAIOCkuOCkvuCkruCkl+CljeCksOClgDpcbiIgKyBtYXQpIGlmIG1hdCBlbHNlICLgpIfgpLgg4KSs4KS+4KSwIOCkleCli+CkiCDgpLjgpL7gpK7gpJfgpY3gpLDgpYAg4KSo4KS54KWA4KSCIOCkruCkv+CksuClgOClpCIpCiAgICBjaHVua3MuYXBwZW5kKCLgpLjgpLXgpL7gpLI6ICIgKyBxdWVyeSkKICAgIGNodW5rcy5hcHBlbmQoIuCkheCkrCDgpIrgpKrgpLAg4KSm4KS/4KSPIOCkqOCkv+Ckr+CkruCli+CkgiDgpJXgpYcg4KS54KS/4KS44KS+4KSsIOCkuOClhyDgpLXgpL/gpLjgpY3gpKTgpYPgpKQg4KSc4KS14KS+4KSsIOCksuCkv+CkluCkv+Ckj+ClpCDgpJXgpL/gpLjgpYAg4KS44KWN4KSw4KWL4KSkIOCkleCkviDgpKjgpL7gpK4g4KSu4KSkIOCksuCkv+CkluCkv+Ckj+ClpCIpCiAgICByZXR1cm4gIlxuXG4iLmpvaW4oY2h1bmtzKSwgc3lzX3J1bGUKCgpkZWYgc3RyaXBfc291cmNlcyh0ZXh0KToKICAgICIiIuCknOCkteCkvuCkrCDgpLjgpYcg4KS44KWN4KSw4KWL4KSkIOCkleClhyDgpKjgpL7gpK4sIOCksuCkv+CkguCklSDgpJTgpLAgJ+CkuOCljeCksOCli+CkpDonIOCknOCliOCkuOClgCDgpKrgpILgpJXgpY3gpKTgpL/gpK/gpL7gpIEg4KS54KSf4KS+4KSo4KS+4KWkIiIiCiAgICB0ID0gdGV4dCBvciAiIgogICAgdCA9IHJlLnN1YihyIlwoKD864KS44KWN4KSw4KWL4KSkfHNvdXJjZSlccyo6W14pXSpcKSIsICIiLCB0LCBmbGFncz1yZS5JKQogICAgdCA9IHJlLnN1YihyIl5ccyooPzrgpLjgpY3gpLDgpYvgpKR84KS44KS+4KSt4KS+4KSwfHNvdXJjZSlccyo6LiokIiwgIiIsIHQsIGZsYWdzPXJlLkkgfCByZS5NKQogICAgdCA9IHJlLnN1YihyImh0dHBzPzovL1xTKyIsICIiLCB0KQogICAgdCA9IHJlLnN1YihyIlsgXHRdezIsfSIsICIgIiwgdCkKICAgIHQgPSByZS5zdWIociJcbnszLH0iLCAiXG5cbiIsIHQpCiAgICByZXR1cm4gdC5zdHJpcCgpCgoKZGVmIGFuc3dlcihjbGllbnRzLCBtb2RlbHMsIHF1ZXJ5LCBrYl9ibG9jaz1Ob25lLCB3YW50X25ld3M9Tm9uZSk6CiAgICAiIiLgpJbgpYvgpJwg4KSV4KSw4KSV4KWHIOCkteCkv+CkuOCljeCkpOClg+CkpCDgpJzgpLXgpL7gpKzgpaQgUmV0dXJucyBkaWN0KG9rLCB0ZXh0LCBkYXRlLCBtb2RlbCwgZm91bmQsIGVycm9yKS4iIiIKICAgIHJlcyA9IHJlc2VhcmNoKHF1ZXJ5LCB3YW50X25ld3MpCiAgICBwcm9tcHQsIHN5c19ydWxlID0gYnVpbGRfcHJvbXB0KHF1ZXJ5LCByZXMsIGtiX2Jsb2NrKQogICAgbGFzdCA9IE5vbmUKICAgIGZvciBjbCBpbiBjbGllbnRzOgogICAgICAgIGZvciBtb2RlbCBpbiBtb2RlbHM6CiAgICAgICAgICAgIHRyeToKICAgICAgICAgICAgICAgIGZyb20gZ29vZ2xlLmdlbmFpIGltcG9ydCB0eXBlcyBhcyBfdAogICAgICAgICAgICAgICAgciA9IGNsLm1vZGVscy5nZW5lcmF0ZV9jb250ZW50KAogICAgICAgICAgICAgICAgICAgIG1vZGVsPW1vZGVsLCBjb250ZW50cz1wcm9tcHQsCiAgICAgICAgICAgICAgICAgICAgY29uZmlnPV90LkdlbmVyYXRlQ29udGVudENvbmZpZyhzeXN0ZW1faW5zdHJ1Y3Rpb249c3lzX3J1bGUsCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBtYXhfb3V0cHV0X3Rva2Vucz0yNjAwKSkKICAgICAgICAgICAgICAgIHRleHQgPSBzdHJpcF9zb3VyY2VzKChyLnRleHQgb3IgIiIpLnN0cmlwKCkpCiAgICAgICAgICAgICAgICBpZiB0ZXh0OgogICAgICAgICAgICAgICAgICAgIHJldHVybiB7Im9rIjogVHJ1ZSwgInRleHQiOiB0ZXh0LCAiZGF0ZSI6IHRvZGF5X2lzdCgpLAogICAgICAgICAgICAgICAgICAgICAgICAgICAgIm1vZGVsIjogbW9kZWwsICJjdXJyZW50IjogcmVzWyJjdXJyZW50Il0sCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAiZm91bmQiOiBib29sKHJlc1sibmV3cyJdIG9yIHJlc1sid2lraSJdKX0KICAgICAgICAgICAgZXhjZXB0IEV4Y2VwdGlvbiBhcyBlOgogICAgICAgICAgICAgICAgbGFzdCA9IGUKICAgICAgICAgICAgICAgIHByaW50KCJ3ZWIgYW5zd2VyIGZhbGxiYWNrOiIsIG1vZGVsLCByZXByKGUpWzoxNjBdLCBmbHVzaD1UcnVlKQogICAgcmV0dXJuIHsib2siOiBGYWxzZSwgImVycm9yIjogcmVwcihsYXN0KVs6MjAwXSwgImRhdGUiOiB0b2RheV9pc3QoKX0KCgpkZWYgZm9ybWF0X3JlcGx5KHJlcyk6CiAgICAiIiLgpKzgpYngpJ8g4KSc4KWLIOCkreClh+CknOClh+Ckl+CkviAtIOCkuOCkv+CksOCljeCkq+CkvCDgpJXgpL7gpK4g4KSV4KWAIOCkrOCkvuCkpCwg4KSV4KWL4KSIIOCkuOCljeCksOCli+CkpCDgpKjgpLngpYDgpILgpaQiIiIKICAgIGRhdGUgPSByZXMuZ2V0KCJkYXRlIikgb3IgdG9kYXlfaXN0KCkKICAgIGlmIG5vdCByZXMuZ2V0KCJvayIpOgogICAgICAgIHJldHVybiAoIuCkheCkreClgCDgpJzgpL7gpKjgpJXgpL7gpLDgpYAg4KSo4KS54KWA4KSCIOCkruCkv+CksiDgpKrgpL7gpIggLSDgpK7gpYngpKHgpLIg4KSV4KWAIOCkuOClgOCkruCkviDgpKrgpYLgpLDgpYAg4KS54KWLIOCkl+CkiCDgpLngpYgg4KSv4KS+IOCkh+CkguCkn+CksOCkqOClh+CknyDgpKjgpLngpYDgpIIg4KSu4KS/4KSy4KS+4KWkICIKICAgICAgICAgICAgICAgICLgpKXgpYvgpKHgpLzgpYAg4KSm4KWH4KSwIOCkrOCkvuCkpiDgpKvgpL/gpLAg4KSq4KWC4KSb4KS/4KSP4KWkIikKICAgIHRleHQgPSBzdHJpcF9zb3VyY2VzKHJlcy5nZXQoInRleHQiKSBvciAiIikKICAgIGlmIHJlcy5nZXQoImN1cnJlbnQiKSBhbmQgKCLgpJzgpL7gpIHgpJog4KSV4KWAIOCkpOCkvuCksOClgOCkliIgbm90IGluIHRleHQpOgogICAgICAgIHRleHQgPSB0ZXh0ICsgIlxuXG7gpJzgpL7gpIHgpJog4KSV4KWAIOCkpOCkvuCksOClgOCkljogIiArIGRhdGUKICAgIHJldHVybiB0ZXh0LnN0cmlwKCkK
+"""इंटरनेट से ताज़ा और विस्तृत जवाब।
+
+Google Search grounding इस खाते के मुफ़्त स्तर पर काम नहीं करता (Gemini 3
+पर 0 अनुरोध प्रति दिन, और 2.x मॉडल नए उपयोगकर्ताओं को बंद हैं), इसलिए खोज
+सीधे यहाँ से होती है: Google News RSS और विकिपीडिया। मॉडल उसी सामग्री से
+विस्तृत हिंदी जवाब लिखता है।
+
+आज़ाद का निर्देश: जवाब में किसी स्रोत, वेबसाइट, किताब या लिंक का नाम नहीं
+आना चाहिए, और यह भी नहीं कहना कि जानकारी कहाँ से ली जा सकती है। सिर्फ़ काम
+की बात, विस्तार से।
+"""
+
+import datetime
+import re
+import urllib.parse
+
+import requests
+
+UA = "AzadStudyBot/1.0 (personal study assistant; contact azkumar4444@gmail.com)"
+TIMEOUT = 12
+
+BASE_RULES = """
+आप आज़ाद के सहायक हैं। वह पूर्ण दृष्टिबाधित हैं और स्क्रीन रीडर से पढ़ते हैं, इसलिए सरल हिंदी में छोटे वाक्य लिखिए।
+
+सबसे ज़रूरी नियम: जवाब में किसी स्रोत, वेबसाइट, अखबार, किताब, लेखक, संस्था या लिंक का नाम कभी मत लिखिए। "स्रोत:", "साभार", "यहाँ से देखें", "इस वेबसाइट पर" जैसी कोई बात मत लिखिए। सिर्फ़ काम की जानकारी लिखिए, जैसे कोई शिक्षक समझाता है।
+तालिका, तारे, हैश, इमोजी और कड़ियाँ न लगाइए।
+जवाब विस्तृत हो: दो-तीन छोटे पैराग्राफ या ज़रूरत हो तो उससे ज़्यादा। हर वाक्य सीधा और साफ़।
+जो जानकारी नीचे दी गई सामग्री में नहीं है, उसे पक्का तथ्य बनाकर मत लिखिए।
+"""
+
+CURRENT_SYSTEM = BASE_RULES + """
+यह सवाल आज की ताज़ा जानकारी का है।
+1. सिर्फ़ नीचे दी गई खोज में जो मिला है वही लिखिए। याद से कोई तारीख, वैकेंसी, संख्या या नाम न लिखिए।
+2. नौकरी, भर्ती, आवेदन की अंतिम तिथि, परीक्षा तिथि और रिज़ल्ट में तारीख पूरी लिखिए।
+3. अगर खोज में भरोसेमंद जवाब न मिले तो साफ़ लिखिए: "आज की जाँच में इसका पक्का जवाब नहीं मिला।" कुछ भी अंदाज़े से न लिखिए।
+4. जवाब के अंत में एक पंक्ति: जाँच की तारीख: <आज की तारीख>।
+"""
+
+DETAIL_SYSTEM = BASE_RULES + """
+यह सवाल पढ़ाई या सामान्य जानकारी का है।
+1. नीचे आज़ाद की किताबों के अंश (अगर हैं) और इंटरनेट से मिली सामग्री दी गई है। पहले किताबों के अंशों से जवाब की बुनियाद बनाइए, फिर बाकी सामग्री से उसे पूरा और विस्तृत कीजिए।
+2. उदाहरण देकर समझाइए। जो बात सामग्री में नहीं है उसे उदाहरण के रूप में ही कहिए, तथ्य की तरह नहीं।
+3. अगर सवाल का जवाब कहीं न मिले तो साफ़ लिखिए कि इस बार सामग्री नहीं मिली।
+"""
+
+CURRENT_WORDS = [
+    "नौकरी", "नौकरियाँ", "नौकरियां", "भर्ती", "भर्तियाँ", "भर्तियां", "वैकेंसी", "vacancy",
+    "आवेदन", "अंतिम तिथि", "आखिरी तारीख", "last date", "आवेदन तिथि", "परीक्षा तिथि",
+    "एडमिट कार्ड", "admit card", "रिज़ल्ट", "रिजल्ट", "result", "परिणाम", "उत्तर कुंजी",
+    "answer key", "सिलेबस जारी", "अधिसूचना", "notification", "समसामयिक", "current affairs",
+    "ताज़ा खबर", "ताजा खबर", "आज की खबर", "आज का", "इस हफ्ते", "इस हफ़्ते", "इस महीने",
+    "कल का", "latest news", "news", "खबर", "करंट अफेयर्स", "करेंट अफेयर्स", "अपडेट",
+    "योजना कब", "कब तक", "तारीख बताओ", "कौन सी भर्ती", "कौन सी नौकरी",
+    "भाव", "रेट", "दाम", "price", "rate", "मौसम", "weather", "आज क्या", "अभी क्या",
+    "सोना", "चांदी", "पेट्रोल", "डीजल", "शेयर बाजार", "सेंसेक्स", "निफ्टी",
+]
+
+
+def is_current_question(text):
+    """क्या यह सवाल आज की ताज़ा जानकारी माँगता है?"""
+    if not text:
+        return False
+    low = text.lower()
+    return any(w in low for w in CURRENT_WORDS)
+
+
+def today_ist():
+    now = datetime.datetime.utcnow() + datetime.timedelta(hours=5, minutes=30)
+    return now.strftime("%d-%m-%Y")
+
+
+def _clean(t):
+    t = re.sub(r"<[^>]+>", "", t or "")
+    t = (t.replace("&amp;", "&").replace("&quot;", '"').replace("&#39;", "'")
+         .replace("&lt;", "<").replace("&gt;", ">").replace("&nbsp;", " "))
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def news_items(query, limit=6):
+    """Google News RSS से ताज़ा खबरें।"""
+    url = ("https://news.google.com/rss/search?q=" + urllib.parse.quote(query) +
+           "&hl=hi&gl=IN&ceid=IN:hi")
+    try:
+        r = requests.get(url, headers={"User-Agent": UA}, timeout=TIMEOUT)
+        if r.status_code != 200:
+            return []
+        out = []
+        for item in re.findall(r"<item>(.*?)</item>", r.text, re.S)[:limit]:
+            title = re.search(r"<title>(.*?)</title>", item, re.S)
+            pub = re.search(r"<pubDate>(.*?)</pubDate>", item, re.S)
+            desc = re.search(r"<description>(.*?)</description>", item, re.S)
+            out.append({
+                "title": _clean(title.group(1) if title else ""),
+                "date": _clean(pub.group(1) if pub else ""),
+                "desc": _clean(desc.group(1) if desc else "")[:400],
+            })
+        return [x for x in out if x["title"]]
+    except Exception as e:
+        print("news fetch error", repr(e)[:160], flush=True)
+        return []
+
+
+def wiki_pages(query, limit=3, chars=2800):
+    """विकिपीडिया (हिंदी, फिर अंग्रेज़ी) से विस्तृत सामग्री।"""
+    out = []
+    for lang in ("hi", "en"):
+        try:
+            s = requests.get(
+                "https://%s.wikipedia.org/w/api.php" % lang,
+                params={"action": "query", "list": "search", "srsearch": query,
+                        "format": "json", "srlimit": limit},
+                headers={"User-Agent": UA}, timeout=TIMEOUT)
+            if s.status_code != 200:
+                continue
+            titles = [x["title"] for x in s.json().get("query", {}).get("search", [])]
+        except Exception as e:
+            print("wiki search error", lang, repr(e)[:120], flush=True)
+            continue
+        for t in titles[:limit]:
+            try:
+                e = requests.get(
+                    "https://%s.wikipedia.org/w/api.php" % lang,
+                    params={"action": "query", "prop": "extracts", "explaintext": 1,
+                            "titles": t, "format": "json", "redirects": 1},
+                    headers={"User-Agent": UA}, timeout=TIMEOUT)
+                if e.status_code != 200:
+                    continue
+                for _, p in e.json().get("query", {}).get("pages", {}).items():
+                    txt = (p.get("extract") or "").strip()
+                    if len(txt) > 200:
+                        out.append({"title": p.get("title") or t, "text": txt[:chars]})
+            except Exception as ex:
+                print("wiki extract error", lang, repr(ex)[:120], flush=True)
+        if out:
+            break
+    return out
+
+
+def research(query, want_news=None):
+    if want_news is None:
+        want_news = is_current_question(query)
+    news = news_items(query) if want_news else []
+    pages = wiki_pages(query, limit=2 if want_news else 3)
+    return {"news": news, "wiki": pages, "current": bool(want_news)}
+
+
+def _material(res):
+    parts = []
+    if res["news"]:
+        parts.append("ताज़ा खबरों की सुर्खियाँ:")
+        for n in res["news"]:
+            line = "- %s (%s)" % (n["title"], n["date"])
+            if n.get("desc"):
+                line += " :: " + n["desc"]
+            parts.append(line)
+    for p in res["wiki"]:
+        parts.append("जानकारी (%s):\n%s" % (p["title"], p["text"]))
+    return "\n".join(parts)
+
+
+def build_prompt(query, res, kb_block=None):
+    sys_rule = CURRENT_SYSTEM if res["current"] else DETAIL_SYSTEM
+    chunks = [sys_rule, "आज की तारीख: " + today_ist()]
+    if kb_block:
+        chunks.append("किताबों से अंश:\n" + kb_block)
+    mat = _material(res)
+    chunks.append(("खोज में मिली सामग्री:\n" + mat) if mat else "इस बार कोई सामग्री नहीं मिली।")
+    chunks.append("सवाल: " + query)
+    chunks.append("अब ऊपर दिए नियमों के हिसाब से विस्तृत जवाब लिखिए। किसी स्रोत का नाम मत लिखिए।")
+    return "\n\n".join(chunks), sys_rule
+
+
+def strip_sources(text):
+    """जवाब से स्रोत के नाम, लिंक और 'स्रोत:' जैसी पंक्तियाँ हटाना।"""
+    t = text or ""
+    t = re.sub(r"\((?:स्रोत|source)\s*:[^)]*\)", "", t, flags=re.I)
+    t = re.sub(r"^\s*(?:स्रोत|साभार|source)\s*:.*$", "", t, flags=re.I | re.M)
+    t = re.sub(r"https?://\S+", "", t)
+    t = re.sub(r"[ \t]{2,}", " ", t)
+    t = re.sub(r"\n{3,}", "\n\n", t)
+    return t.strip()
+
+
+def answer(clients, models, query, kb_block=None, want_news=None):
+    """खोज करके विस्तृत जवाब। Returns dict(ok, text, date, model, found, error)."""
+    res = research(query, want_news)
+    prompt, sys_rule = build_prompt(query, res, kb_block)
+    last = None
+    for cl in clients:
+        for model in models:
+            try:
+                from google.genai import types as _t
+                r = cl.models.generate_content(
+                    model=model, contents=prompt,
+                    config=_t.GenerateContentConfig(system_instruction=sys_rule,
+                                                    max_output_tokens=2600))
+                text = strip_sources((r.text or "").strip())
+                if text:
+                    return {"ok": True, "text": text, "date": today_ist(),
+                            "model": model, "current": res["current"],
+                            "found": bool(res["news"] or res["wiki"])}
+            except Exception as e:
+                last = e
+                print("web answer fallback:", model, repr(e)[:160], flush=True)
+    return {"ok": False, "error": repr(last)[:200], "date": today_ist()}
+
+
+def format_reply(res):
+    """बॉट जो भेजेगा - सिर्फ़ काम की बात, कोई स्रोत नहीं।"""
+    date = res.get("date") or today_ist()
+    if not res.get("ok"):
+        return ("अभी जानकारी नहीं मिल पाई - मॉडल की सीमा पूरी हो गई है या इंटरनेट नहीं मिला। "
+                "थोड़ी देर बाद फिर पूछिए।")
+    text = strip_sources(res.get("text") or "")
+    if res.get("current") and ("जाँच की तारीख" not in text):
+        text = text + "\n\nजाँच की तारीख: " + date
+    return text.strip()

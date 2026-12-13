@@ -4,6 +4,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg fonts-in
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 RUN (playwright install --with-deps chromium || echo "chromium install failed")
-COPY app.py .
+COPY app.py maths.py .
 ENV PORT=10000
 CMD gunicorn -b 0.0.0.0:${PORT} --threads 8 --timeout 120 app:app

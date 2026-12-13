@@ -21,6 +21,8 @@ from docx import Document
 from docx.oxml.ns import qn
 from docx.shared import Pt
 
+import maths
+
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 19 * 1024 * 1024
 
@@ -534,6 +536,39 @@ SAMJHAO_SYSTEM = """
 7. कुल मिलाकर बारह से चौदह छोटी पंक्तियों में रहिए, क्योंकि यह आवाज़ में भी सुनाया जाएगा।
 """
 
+MATHS_SYSTEM = """
+आप गणित के शिक्षक हैं और पूरी तरह दृष्टिबाधित छात्र को पढ़ा रहे हैं। छात्र स्क्रीन रीडर से सुनता है और आवाज़ में भी सुनता है।
+
+नियम:
+1. सरल हिंदी, छोटे वाक्य। हर कदम एक अलग पंक्ति में, शुरू में "कदम 1." "कदम 2." ऐसे लिखिए।
+2. गुणा, भाग, बराबर, प्रतिशत, बटा - ये शब्दों में लिखिए, चिह्न नहीं। जैसे "20 गुणा 5 बराबर 100"।
+3. संख्याएँ अंकों में लिखिए। दशमलव को "दशमलव" शब्द से लिखिए, जैसे 12 दशमलव 5। ऋण संख्या को "ऋण" लिखिए।
+4. तालिका, चित्र, तारे, हैश, खाली सूत्र नहीं। "ऊपर", "नीचे", "यहाँ देखिए" जैसे शब्द नहीं।
+5. पहले दिया हुआ साफ़ लिखिए, फिर एक-एक कदम, और आखिर में "अंतिम उत्तर." वाली एक पंक्ति जिसमें सिर्फ़ उत्तर हो।
+6. कुल 12 से 14 छोटी पंक्तियाँ रखिए।
+7. अगर सवाल में कोई ज़रूरी संख्या गायब है तो मतलब मत बनाइए, साफ़ पूछिए कि कौन सी संख्या चाहिए।
+8. कक्षा 10 का स्तर और SSC और DSSSB की अंकगणित, दोनों स्तर के सवाल आ सकते हैं। सवाल जिस स्तर का हो उसी स्तर पर समझाइए।
+"""
+
+MATHS_CHECK = """नीचे एक शिक्षक का गणित का जवाब है, जो दृष्टिबाधित छात्र को दिया जाएगा।
+हर संख्या, हर जोड़, घटाव, गुणा, भाग और प्रतिशत दोबारा जाँचिए।
+अगर कोई गलती है तो पूरा जवाब ठीक करके उसी ढाँचे में फिर से लिखिए।
+अगर सब ठीक है तो जवाब बिलकुल वैसा ही लौटाइए, कुछ जोड़िए या घटाइए नहीं।
+
+जवाब:
+%s"""
+
+MATHS_CHECK_SYS = "आप गणित के शिक्षक हैं और हिसाब की गलतियाँ पकड़ते हैं।"
+
+
+def maths_text(t):
+    """गणित के जवाब को साफ़ कीजिए, पर पंक्तियाँ बनी रहें।"""
+    t = re.sub(r"\[[^\]]*\]", " ", t or "")
+    t = re.sub(r"[*#`_|<>{}~^\\]", " ", t)
+    lines = [re.sub(r"[ \t]+", " ", ln).strip() for ln in t.splitlines()]
+    return "\n".join([ln for ln in lines if ln])
+
+
 WELCOME = """नमस्ते आज़ाद! मैं आपका स्टडी बॉट हूँ।
 
 आप मुझसे कुछ भी पूछ सकते हैं - पढ़ाई, सामान्य ज्ञान, गणित, तर्क, अंग्रेज़ी, या रोज़मर्रा की बातें।
@@ -556,6 +591,7 @@ WELCOME = """नमस्ते आज़ाद! मैं आपका स्�
 /submit - आपकी हाँ के बाद जमा
 /video विषय 5 - स्लाइड और आवाज़ वाला वीडियो
 /samjhao सवाल - कदम-दर-कदम समझाया
+/maths सवाल - गणित का सवाल, कदम-दर-कदम हल
 /voice - पिछला जवाब आवाज़ में
 /help - सारे निर्देश"""
 
@@ -574,6 +610,8 @@ HELP = """कैसे इस्तेमाल करें:
 11. /open लिंक - कोई सार्वजनिक पेज खोलकर उसका जवाब हिंदी में। लॉगिन वाले पेज नहीं खोलता।
 12. /pdf विषय - छोटा PDF। /book विषय 100 - बड़ी किताब PDF में, भाग-भाग करके। /continue - अधूरी किताब आगे बढ़ाइए।
 13. /samjhao सवाल - शिक्षक की तरह कदम-दर-कदम समझाया जाएगा, पूरे शब्दों में, आवाज़ में भी।
+18. /maths सवाल - गणित का सवाल। हर कदम अलग पंक्ति में, संख्याएँ अंकों में, गुणा-भाग शब्दों में, और जवाब आवाज़ में भी। /maths अकेला लिखने पर सूची आएगी।
+    गणित का सवाल सीधे भी पूछ सकते हैं, जैसे "500 का 20 प्रतिशत कितना है" - बॉट खुद समझ लेगा।
 14. बॉट आपका अपना DSSSB आवेदन (पोस्ट 810/26) नहीं छुएगा। पोर्टल का काम सिर्फ़ तब, जब आप कहें।
 15. पोर्टल पर लॉगिन और फ़ॉर्म: /login dsssb, फिर /otp 123456, फिर /pages, /fill 3, और आपकी हाँ के बाद /submit। /logout से सेशन मिटता है।
 16. फ़ोटो के साथ कैप्शन में लिखिए: pdf / 50 kb / 200x230 / print - फ़ोटो का PDF, साइज़ या प्रिंट वाला पेज बन जाएगा।
@@ -585,6 +623,7 @@ HELP = """कैसे इस्तेमाल करें:
 /start - शुरुआत
 /help - यह मदद
 /voice - पिछला जवाब आवाज़ में
+/maths - गणित का सवाल कदम-दर-कदम
 /new - नई बातचीत
 /form - फ़ॉर्म के लिए आपकी जानकारी
 /quiz - अभ्यास के 5 सवाल
@@ -2032,6 +2071,36 @@ def tg_handle(update):
             if vp:
                 tg_send_voice(chat_id, vp)
             return
+        if low.startswith("/maths") or low.startswith("/ganit") or low.startswith("/hisab") \
+                or low.startswith("/गणित") or text.startswith("गणित") or text.startswith("हिसाब"):
+            q = text
+            for pref in ("/maths", "/ganit", "/hisab", "/गणित", "गणित", "हिसाब"):
+                if q.lower().startswith(pref):
+                    q = q[len(pref):]
+                    break
+            q = q.strip(" :,-।")
+            if not q:
+                tg_send_text(chat_id, maths.TOPICS_HELP)
+                return
+            tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
+            try:
+                res = maths.answer(q, ask=ask_gemini, system=MATHS_SYSTEM,
+                                   check_system=MATHS_CHECK, check_sys=MATHS_CHECK_SYS)
+            except Exception as e:
+                print("maths error", repr(e)[:200], flush=True)
+                res = None
+            if not res:
+                tg_send_text(chat_id, "यह सवाल अभी समझ नहीं पाया। थोड़ा साफ़ लिखिए, जैसे - /maths 500 का 20 प्रतिशत कितना है")
+                return
+            body = maths_text(res["text"])
+            tg_send_text(chat_id, body)
+            tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
+            vp = make_voice(body, limit=1500)
+            if vp:
+                tg_send_voice(chat_id, vp)
+            with _lock:
+                _last_reply[chat_id] = body
+            return
         if low.startswith("/video"):
             parts = text.split(maxsplit=2)
             if len(parts) < 2:
@@ -2344,6 +2413,26 @@ def tg_handle(update):
             return
 
         tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
+        quick = None
+        try:
+            if media is None:
+                quick = maths.engine(text, strong_only=True)
+        except Exception as e:
+            print("maths auto error", repr(e)[:200], flush=True)
+        if quick:
+            body = maths_text(quick["text"])
+            tg_send_text(chat_id, body)
+            tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
+            vp = make_voice(body, limit=1500)
+            if vp:
+                tg_send_voice(chat_id, vp)
+            with _lock:
+                _last_reply[chat_id] = body
+                h = _sessions.setdefault(chat_id, [])
+                h.append({"role": "user", "text": text[:2000]})
+                h.append({"role": "model", "text": body[:4000]})
+                del h[:-10]
+            return
         with _lock:
             history = list(_sessions.get(chat_id, []))
         raw = ask_gemini(text, history, media, mime, system=TG_SYSTEM)
@@ -2373,7 +2462,7 @@ def tg_handle(update):
 
 @app.route("/health", methods=["GET"])
 def health():
-    return "ok", 200
+    return "ok maths-1", 200
 
 
 @app.route("/tg/<secret>", methods=["POST"])
@@ -2478,6 +2567,31 @@ def tg_selftest(secret):
             except Exception as e:
                 out["heavy_err"] = repr(e)[:400]
         return jsonify(out)
+    if demo == "maths":
+        q = request.args.get("q") or "500 का 20 प्रतिशत कितना है"
+        try:
+            res = maths.answer(q, ask=ask_gemini, system=MATHS_SYSTEM,
+                               check_system=MATHS_CHECK, check_sys=MATHS_CHECK_SYS)
+            if not res:
+                return jsonify({"q": q, "ok": False})
+            body = maths_text(res["text"])
+            out = {"q": q, "ok": True, "topic": res.get("topic"), "source": res.get("source"),
+                   "final": res.get("final"), "chars": len(body), "text": body}
+            if request.args.get("voice"):
+                t0 = time.time()
+                vp = make_voice(body, limit=1500)
+                out["voice_ok"] = bool(vp)
+                out["voice_bytes"] = os.path.getsize(vp) if vp else 0
+                out["voice_seconds"] = round(time.time() - t0, 1)
+                out["tts_diag"] = dict(_diag)
+                if vp:
+                    try:
+                        os.remove(vp)
+                    except OSError:
+                        pass
+            return jsonify(out)
+        except Exception as e:
+            return jsonify({"q": q, "error": repr(e)[:300]})
     if demo == "samjhao":
         q = request.args.get("q") or "दो सौ चौरासी को चार से भाग दो"
         try:

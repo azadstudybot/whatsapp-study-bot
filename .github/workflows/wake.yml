@@ -1,0 +1,18 @@
+name: wake-study-bot
+on:
+  schedule:
+    - cron: "25 2 * * *"
+    - cron: "32 2 * * *"
+  workflow_dispatch:
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping the bot so it wakes before 8 AM IST
+        run: |
+          for i in 1 2 3 4; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 90 https://whatsapp-study-bot-uep1.onrender.com/health)
+            echo "try $i -> $code"
+            if [ "$code" = "200" ]; then break; fi
+            sleep 20
+          done

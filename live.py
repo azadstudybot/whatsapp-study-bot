@@ -33,8 +33,9 @@ CURRENT_SYSTEM = BASE_RULES + """
 1. सिर्फ़ नीचे दी गई खोज में जो मिला है वही लिखिए। याद से कोई तारीख, वैकेंसी, संख्या या नाम न लिखिए।
 2. नौकरी, भर्ती, आवेदन की अंतिम तिथि, परीक्षा तिथि और रिज़ल्ट में तारीख पूरी लिखिए।
 3. सुर्खियों में जो पद-संख्या, तारीख, दाम या आंकड़े साफ़ दिए हैं, उन्हें जवाब में ज़रूर लिखिए - उन्हें छोड़िए मत। हर आंकड़े के साथ उस खबर की तारीख भी लिखिए। अगर दो खबरों में अलग-अलग आंकड़े हैं तो दोनों को उनकी तारीख के साथ लिखिए।
-4. जो बात खोज में नहीं मिली उसे अंदाज़े से मत लिखिए। अगर कोई पक्का आंकड़ा न मिले तो साफ़ लिखिए: "आज की जाँच में इसका पक्का आंकड़ा नहीं मिला।"
-5. जवाब के अंत में एक पंक्ति: जाँच की तारीख: <आज की तारीख>।
+4. अगर सवाल इस हफ्ते की खबरों का है तो पाँच से सात मुख्य खबरें लिखिए। हर खबर को उसके विषय के नाम से शुरू कीजिए, जैसे "शिक्षा:", "रक्षा:", "राजनीति:", "अर्थव्यवस्था:", "खेल:" - "पहली खबर", "दूसरी खबर" जैसा मत लिखिए। हर खबर दो-तीन वाक्य में, उसकी तारीख के साथ। सिर्फ़ नई खबरें लीजिए, पुरानी क्विज़ या पुराने महीने की बातें मत लिखिए। राशिफल, ज्योतिष और मौसम की बातें मत लिखिए।
+5. जो बात खोज में नहीं मिली उसे अंदाज़े से मत लिखिए। अगर कोई पक्का आंकड़ा न मिले तो साफ़ लिखिए: "आज की जाँच में इसका पक्का आंकड़ा नहीं मिला।"
+6. जवाब के अंत में एक पंक्ति: जाँच की तारीख: <आज की तारीख>।
 """
 
 DETAIL_SYSTEM = BASE_RULES + """
@@ -57,6 +58,17 @@ CURRENT_WORDS = [
 ]
 
 
+CURRENT_AFFAIRS_WORDS = ["करेंट अफेयर्स", "करंट अफेयर्स", "current affairs", "समसामयिक",
+                         "इस हफ्ते", "इस हफ़्ते", "इस महीने", "ताज़ा खबर", "ताजा खबर",
+                         "आज की खबर", "मुख्य खबर", "बड़ी खबर", "खबरें"]
+
+
+def is_current_affairs(text):
+    """क्या यह सवाल इस हफ्ते की खबरों के बारे में है?"""
+    low = (text or "").lower()
+    return any(w in low for w in CURRENT_AFFAIRS_WORDS)
+
+
 def is_current_question(text):
     """क्या यह सवाल आज की ताज़ा जानकारी माँगता है?"""
     if not text:
@@ -77,25 +89,46 @@ def _clean(t):
     return re.sub(r"\s+", " ", t).strip()
 
 
-def news_items(query, limit=10):
-    """Google News RSS से ताज़ा खबरें।"""
+def _pub_dt(txt):
+    """खबर की तारीख को समय में बदलिए।"""
+    try:
+        from email.utils import parsedate_to_datetime
+        dt = parsedate_to_datetime(txt)
+        return dt.replace(tzinfo=None)
+    except Exception:
+        return None
+
+
+def news_items(query, limit=10, max_age_days=None):
+    """Google News RSS से ताज़ा खबरें - नई पहले, पुरानी छाँटकर।"""
     url = ("https://news.google.com/rss/search?q=" + urllib.parse.quote(query) +
            "&hl=hi&gl=IN&ceid=IN:hi")
     try:
         r = requests.get(url, headers={"User-Agent": UA}, timeout=TIMEOUT)
         if r.status_code != 200:
             return []
+        now = datetime.datetime.utcnow()
         out = []
-        for item in re.findall(r"<item>(.*?)</item>", r.text, re.S)[:limit]:
+        for item in re.findall(r"<item>(.*?)</item>", r.text, re.S):
             title = re.search(r"<title>(.*?)</title>", item, re.S)
             pub = re.search(r"<pubDate>(.*?)</pubDate>", item, re.S)
             desc = re.search(r"<description>(.*?)</description>", item, re.S)
+            dt = _pub_dt(_clean(pub.group(1) if pub else ""))
+            if max_age_days is not None:
+                if dt is None:
+                    continue
+                if (now - dt).days > max_age_days:
+                    continue
             out.append({
                 "title": _clean(title.group(1) if title else ""),
                 "date": _clean(pub.group(1) if pub else ""),
                 "desc": _clean(desc.group(1) if desc else "")[:400],
+                "ts": dt,
             })
-        return [x for x in out if x["title"]]
+        NOISE = ("राशिफल", "राशि", "ज्योतिष", "वास्तु", "पंचांग", "मुहूर्त", "लकी नंबर")
+        out = [x for x in out if x["title"] and not any(w in x["title"] for w in NOISE)]
+        out.sort(key=lambda x: (x["ts"] or datetime.datetime.min), reverse=True)
+        return out[:limit]
     except Exception as e:
         print("news fetch error", repr(e)[:160], flush=True)
         return []
@@ -137,10 +170,34 @@ def wiki_pages(query, limit=3, chars=2800):
     return out
 
 
+MONTHS_HI = ["जनवरी", "फरवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त",
+             "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"]
+
+
 def research(query, want_news=None):
     if want_news is None:
         want_news = is_current_question(query)
-    news = news_items(query) if want_news else []
+    news = []
+    if want_news:
+        if is_current_affairs(query):
+            # इस हफ्ते की असली खबरें - पुरानी क्विज़ पोस्ट नहीं
+            now = datetime.datetime.utcnow() + datetime.timedelta(hours=5, minutes=30)
+            mon = MONTHS_HI[now.month - 1]
+            queries = ["करेंट अफेयर्स %d %s %d" % (now.day, mon, now.year),
+                       "महत्वपूर्ण खबरें %s %d" % (mon, now.year),
+                       "आज की मुख्य खबरें भारत"]
+            seen = set()
+            for q in queries:
+                for n in news_items(q, limit=8, max_age_days=8):
+                    key = n["title"][:60]
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    news.append(n)
+            news.sort(key=lambda x: (x.get("ts") or datetime.datetime.min), reverse=True)
+            news = news[:12]
+        else:
+            news = news_items(query, limit=10, max_age_days=60)
     pages = wiki_pages(query, limit=2 if want_news else 3)
     return {"news": news, "wiki": pages, "current": bool(want_news)}
 

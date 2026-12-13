@@ -1569,9 +1569,6 @@ def _rem_loop():
                 if not chat_id:
                     continue
                 _VOICE_CHAT.set(chat_id)
-        if _CA.get("chat") != chat_id:
-            _CA["chat"] = chat_id
-            _ca_save()
                 msg = "याद दिलाना: " + str(r.get("text", ""))
                 tg_send_text(chat_id, msg)
                 tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
@@ -2710,6 +2707,9 @@ def tg_handle(update):
         if not chat_id:
             return
         _VOICE_CHAT.set(chat_id)
+        if _CA.get("chat") != chat_id:
+            _CA["chat"] = chat_id
+            _ca_save()
         text = (msg.get("text") or "").strip()
         low = text.lower()
 

@@ -1101,6 +1101,7 @@ HELP = """कैसे इस्तेमाल करें:
 13क. /kitab सवाल - आपकी अपनी किताबों और नोट्स (DSSSB, SSC MTS, चारों यूनिवर्सिटी पेपर) में खोजकर बताया जाएगा कि किस किताब और किस पेज या इकाई में है। सामान्य सवालों के जवाब भी पहले इन्हीं किताबों से आते हैं, और अंत में स्रोत लिखा आता है।
 18. /maths सवाल - गणित का सवाल। हर कदम अलग पंक्ति में, संख्याएँ अंकों में, गुणा-भाग शब्दों में, और जवाब आवाज़ में भी। /maths अकेला लिखने पर सूची आएगी।
 18ग. /seedha सवाल - सीधी बात, दोस्त की तरह: घुमाकर नहीं, हल्की मज़ाक के साथ, पर कोई गाली या अपमान नहीं। पढ़ाई का जवाब फिर भी पूरा सही।
+18च. बोलने का लहजा - लड़की की तरह बात करो लिखने पर बॉट स्त्रीलिंग में बोलती है (मैं बताऊँगी, कर रही हूँ) और आवाज़ भी वैसी ही लेती है। लड़के की तरह बात करो लिखने पर पुल्लिंग में लौट आता है। दिल वाले मोड में लहजा अपने आप स्त्रीलिंग का रहता है।
 18घ. /dil - दिल से बात, अपनेपन के साथ: आज दिन कैसा रहा, मन कैसा है, हौसला। जवाब छोटा, गर्म और आवाज़ में भी। /dil बंद से मोड बंद। यह बॉट है, यह कभी नहीं कहेगा कि वह इंसान है या आपसे मिलने आएगा।
 18ङ. /aawaz - आवाज़ चुनिए। 1 पुरुष शिक्षक की गहरी आवाज़, 2 महिला शिक्षक की साफ़ आवाज़, 3 नरम जवान आवाज़ (दिल मोड के लिए)। जो आवाज़ चुनेंगे, वही हर आवाज़ वाले जवाब में चलेगी। /aawaz अकेला लिखने पर तीनों की सूची और अभी चालू आवाज़।
 18ख. /deepdive विषय - उस विषय का पूरा डीप डाइव: 8 से 10 भाग, हर भाग शीर्षक के साथ, सरल हिंदी में, कुछ भी छोटा नहीं। आपकी किताबों में मिले तो स्रोत भी। /deepvoice - पूरा एक आवाज़ में, /deepvoice 3 - सिर्फ़ तीसरा भाग, /deepword - Word फ़ाइल।
@@ -1437,7 +1438,10 @@ def dil_reply(chat_id, text):
         today = _ist_now().strftime("%d-%m-%Y")
         if st.get("day", {}).get("date") != today:
             st["day"] = {"date": today, "notes": []}
-        body = dil.answer(text, st["history"], ask=ask_gemini, notes=st["day"].get("notes"))
+        def _dil_ask(p, hist=None, **kw):
+            sys_p = kw.pop("system", "") or ""
+            return ask_gemini(p, hist, system=sys_p + gender_prompt(chat_id), **kw)
+        body = dil.answer(text, st["history"], ask=_dil_ask, notes=st["day"].get("notes"))
     except Exception as e:
         print("dil error", repr(e)[:200], flush=True)
         body = ""
@@ -1459,6 +1463,54 @@ def dil_reply(chat_id, text):
         st["history"].append({"role": "model", "text": body[:2000]})
         del st["history"][:-2 * DIL_HISTORY_MAX]
         _last_reply[chat_id] = body
+
+
+# ---------------- बोलने का लहजा (लड़का / लड़की) ----------------
+GENDER_FILE = "/tmp/gender_choice.json"
+GENDER = {}
+_gender_lock = threading.Lock()
+
+GENDER_F_PROMPT = "\n\nबोलने का ढंग: आप स्त्रीलिंग में बोलिए - जैसे मैं बताऊँगी, मैं कर रही हूँ, मुझे लगी, मैं समझ गई, मैं तैयार हूँ। पुल्लिंग रूप (बताऊँगा, कर रहा हूँ, समझ गया) मत लिखिए। बात वही रहे, सिर्फ़ लहजा स्त्रीलिंग का हो।"
+
+
+def _gender_load():
+    global GENDER
+    try:
+        with open(GENDER_FILE) as f:
+            d = json.load(f)
+        if isinstance(d, dict):
+            GENDER = {str(k): v for k, v in d.items() if v in ("f", "m")}
+    except Exception:
+        GENDER = {}
+
+
+def _gender_save():
+    try:
+        with open(GENDER_FILE, "w") as f:
+            json.dump(GENDER, f)
+    except Exception as e:
+        print("gender save error", repr(e)[:150], flush=True)
+
+
+def gender_of(chat_id):
+    g = GENDER.get(str(chat_id))
+    if g:
+        return g
+    try:
+        if dil_state(chat_id)["on"]:
+            return "f"
+    except Exception:
+        pass
+    return ""
+
+
+def gender_prompt(chat_id):
+    if gender_of(chat_id) == "f":
+        return GENDER_F_PROMPT
+    return ""
+
+
+_gender_load()
 
 
 # ---------------- आवाज़ चुनना (/aawaz) ----------------
@@ -1515,13 +1567,19 @@ def picked_voice(chat_id=None):
         chat_id = _VOICE_CHAT.get()
     if chat_id is not None:
         pick = VOICE_PICK.get(str(chat_id))
+        _fem = (gender_of(chat_id) == "f")
         if pick:
-            return voice_name(pick)
+            _nm = voice_name(pick)
+            if _fem and _nm == "Charon":
+                return "Kore"
+            return _nm
         try:
             if dil_state(chat_id)["on"]:
                 return VOICE_DIL
         except Exception:
             pass
+        if _fem:
+            return "Kore"
     return VOICE_DEFAULT
 
 
@@ -3112,6 +3170,31 @@ def tg_handle(update):
             _ca_save()
         text = (msg.get("text") or "").strip()
         low = text.lower()
+        _gt = (text or "").strip()
+        if _gt:
+            _gl = _gt.lower()
+            if ("स्त्रीलिंग" in _gt) or ("लड़की की तरह" in _gt) or ("लड़की जैसे" in _gt and "बात" in _gt) or ("girl" in _gl and ("talk" in _gl or "like" in _gl or "manner" in _gl)) or ("ladki jaisi" in _gl):
+                with _gender_lock:
+                    GENDER[str(chat_id)] = "f"
+                    _gender_save()
+                _gm = "ठीक है, अब लड़की की तरह बात करूँगी - स्त्रीलिंग में और उसी लहजे की आवाज़ में। वापस लड़के की तरह बोलना हो तो लड़के की तरह बात करो लिखिए।"
+                tg_send_text(chat_id, _gm)
+                tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
+                _gv = make_voice(_gm, limit=300, voice="Kore")
+                if _gv:
+                    tg_send_voice(chat_id, _gv)
+                return
+            if ("पुल्लिंग" in _gt) or ("लड़के की तरह" in _gt) or ("ladke jaisi" in _gl) or ("boy" in _gl and ("talk" in _gl or "like" in _gl or "manner" in _gl)):
+                with _gender_lock:
+                    GENDER[str(chat_id)] = "m"
+                    _gender_save()
+                _gm = "ठीक है, अब लड़के की तरह बात करूँगा।"
+                tg_send_text(chat_id, _gm)
+                tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
+                _gv = make_voice(_gm, limit=300)
+                if _gv:
+                    tg_send_voice(chat_id, _gv)
+                return
         _tn = tone_of(text)
         if _tn:
             TONE_STATE[chat_id] = _tn
@@ -3840,7 +3923,7 @@ def tg_handle(update):
             except Exception as e:
                 print("web answer error", repr(e)[:200], flush=True)
         _tone = TONE_STATE.get(chat_id, "")
-        raw = ask_gemini(prompt, history, media, mime, system=TG_SYSTEM + TONE_PROMPT.get(_tone, ""), lite=True)
+        raw = ask_gemini(prompt, history, media, mime, system=TG_SYSTEM + TONE_PROMPT.get(_tone, "") + gender_prompt(chat_id), lite=True)
         reply, fid, filename = make_reply(raw)
         if live and kb_hits and reply and any(w in reply[:300] for w in ("किताब में नहीं मिला", "अंशों में नहीं", "अंशों में इसका", "अंशों में इस सवाल")):
             try:

@@ -1207,74 +1207,6 @@ PDF_SCRIPT = """नीचे एक PDF की सामग्री है। �
 %s"""
 
 
-def link_page(url):
-    """पेज पढ़कर (शीर्षक, पाठ) लौटाइए।"""
-    title, body = "", ""
-    try:
-        from playwright.sync_api import sync_playwright
-        with sync_playwright() as p:
-            b = p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage",
-                                                      "--disable-gpu", "--no-zygote", "--single-process"])
-            try:
-                pg = b.new_page()
-                pg.goto(url, timeout=45000, wait_until="domcontentloaded")
-                if pg.query_selector("input[type=password]"):
-                    return ("", "LOGIN")
-                body = (pg.inner_text("body") or "")[:12000]
-                title = pg.title()
-            finally:
-                try:
-                    b.close()
-                except Exception:
-                    pass
-    except Exception as e:
-        print("link playwright error", repr(e)[:200], flush=True)
-    if len(body) < 200:
-        try:
-            rr = requests.get(url, headers={"User-Agent": "Mozilla/5.0 Chrome/121"}, timeout=20)
-            h = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", rr.text)
-            body = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", h)).strip()[:12000]
-        except Exception as e:
-            print("link fetch error", repr(e)[:200], flush=True)
-    return (title, body)
-
-
-def link_answer(chat_id, url, q=None):
-    """लिंक पढ़कर उसी के आधार पर जवाब।"""
-    if not re.match(r"^https?://", url, re.I):
-        url = "https://" + url
-    tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
-    title, body = link_page(url)
-    if body == "LOGIN":
-        tg_send_text(chat_id, "इस पेज पर लॉगिन माँगा जा रहा है। मैं लॉगिन नहीं करता, यहीं रोक रहा हूँ।")
-        return
-    if len(body) < 100:
-        tg_send_text(chat_id, "यह पेज नहीं खुल पाया या उसमें पढ़ने लायक पाठ नहीं मिला। लिंक जाँचकर फिर भेजिए।")
-        return
-    question = (q or "").strip() or "इस पेज की मुख्य बातें विस्तार से बताइए।"
-    prompt = ("नीचे एक वेब पेज का पाठ है। सिर्फ़ इसी पाठ के आधार पर जवाब दीजिए। किसी स्रोत, वेबसाइट या लिंक का नाम मत लिखिए - सिर्फ़ काम की बात, विस्तार से।\n\nपेज का शीर्षक: " + (title or "") + "\n\nसवाल: " + question + "\n\nपाठ:\n" + body)
-    try:
-        reply = ask_gemini(prompt, None, system=TG_SYSTEM, lite=True)
-    except Exception as e:
-        print("link answer error", repr(e)[:200], flush=True)
-        reply = ""
-    reply = clean_text(reply or "")
-    if not reply:
-        tg_send_text(chat_id, "पेज तो खुल गया पर जवाब नहीं बन पाया। थोड़ी देर बाद फिर भेजिए।")
-        return
-    tg_send_text(chat_id, reply)
-    tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
-    vp = make_voice(reply, limit=900)
-    if vp:
-        tg_send_voice(chat_id, vp)
-    with _lock:
-        _last_reply[chat_id] = reply
-        h = _sessions.setdefault(chat_id, [])
-        h.append({"role": "user", "text": ("लिंक: " + url)[:500]})
-        h.append({"role": "model", "text": reply[:4000]})
-        del h[:-10]
-
-
 def pdf_text(data):
     """PDF से टेक्स्ट निकालिए।"""
     try:
@@ -1861,7 +1793,7 @@ OPEN_PROMPT = """नीचे एक वेब पेज का पाठ है
 लिंक: %s
 उपयोगकर्ता का सवाल: %s
 
-सरल हिंदी में चार छोटे वाक्यों में जवाब दीजिए। अगर पेज में ज़रूरी तारीखें, रकम या आवेदन की बातें हों तो वे ज़रूर बताइए। कोई तारा या हैश नहीं।
+सरल हिंदी में जवाब दीजिए - जितना ज़रूरी हो उतना, छोटे वाक्यों में। सवाल पूछा है तो उसी का सीधा जवाब दीजिए। तारीखें, रकम और आवेदन की बातें ज़रूर बताइए। किसी वेबसाइट या लिंक का नाम मत लिखिए। कोई तारा या हैश नहीं।
 
 पाठ:
 %s"""
@@ -1889,6 +1821,295 @@ def _browser_read(url):
                 b.close()
             except Exception:
                 pass
+
+
+# ---------------- फ़ॉर्म भरने में मदद (सिर्फ़ जानकारी, भरना आप खुद) ----------------
+FORM_VALUES_FILE = "/tmp/form_values.json"
+_form_lock = threading.Lock()
+_form_mode = {}
+_form_values = {}
+
+FORM_FIELDS = [
+    ("name", "नाम", ["नाम", "name", "पूरा नाम", "full name"]),
+    ("father", "पिता का नाम", ["पिता", "पिता का नाम", "father", "pita"]),
+    ("mother", "माता का नाम", ["माता", "माँ", "माता का नाम", "mother", "mata"]),
+    ("dob", "जन्म तिथि", ["जन्म तिथि", "जन्म", "dob", "birth", "date of birth"]),
+    ("gender", "लिंग", ["लिंग", "gender"]),
+    ("marital", "वैवाहिक स्थिति", ["वैवाहिक", "शादी", "marital"]),
+    ("category", "वर्ग", ["वर्ग", "श्रेणी", "जाति", "category", "caste"]),
+    ("disability", "दिव्यांगता", ["दिव्यांगता", "दिव्यांग", "विकलांगता", "disability"]),
+    ("udid", "यूडीआईडी नंबर", ["यूडीआईडी", "यूडीआई", "udid"]),
+    ("aadhaar", "आधार नंबर", ["आधार", "आधार नंबर", "aadhaar", "adhar"]),
+    ("address", "पता", ["पता", "पूरा पता", "address"]),
+    ("district", "जिला", ["जिला", "district"]),
+    ("state", "राज्य", ["राज्य", "state"]),
+    ("pin", "पिन कोड", ["पिन", "पिन कोड", "pincode"]),
+    ("mobile", "मोबाइल नंबर", ["मोबाइल", "मोबाइल नंबर", "फोन", "phone", "mobile"]),
+    ("email", "ईमेल", ["ईमेल", "email", "mail"]),
+    ("tenth", "10वीं", ["10वीं", "दसवीं", "हाई स्कूल", "tenth"]),
+    ("twelfth", "12वीं", ["12वीं", "बारहवीं", "इंटरमीडिएट", "twelfth"]),
+    ("graduation", "स्नातक", ["स्नातक", "ग्रेजुएशन", "graduation"]),
+    ("bank", "बैंक खाता संख्या", ["बैंक", "बैंक खाता", "खाता संख्या", "account", "bank"]),
+    ("ifsc", "आईएफएससी कोड", ["ifsc", "आईएफएससी"]),
+    ("photo", "फोटो", ["फोटो", "photo"]),
+    ("sign", "हस्ताक्षर", ["हस्ताक्षर", "signature", "अंगूठा"]),
+]
+
+FORM_SECRET = ("aadhaar", "udid", "bank", "ifsc")
+
+FORM_DEFAULTS = {
+    "name": "आज़ाद कुमार, अंग्रेज़ी में Azad Kumar",
+    "father": "अजय कुमार",
+    "mother": "शारदा देवी",
+    "dob": "10-08-2004, फ़ॉर्म में 10/08/2004",
+    "gender": "पुरुष",
+    "marital": "अविवाहित",
+    "category": "अनुसूचित जाति, SC",
+    "disability": "दृष्टिबाधित, 100 प्रतिशत, स्थायी",
+    "udid": "UP2210220020003207",
+    "aadhaar": "897098290635",
+    "address": "गाँव सिंघाहर, पोस्ट अलीपुर, गोला गोकरन नाथ, ज़िला खीरी, उत्तर प्रदेश, पिन 262802",
+    "district": "खीरी, लखीमपुर खीरी",
+    "state": "उत्तर प्रदेश",
+    "pin": "262802",
+    "mobile": "8840808108",
+    "email": "azkumar4444@gmail.com",
+    "tenth": "10वीं पास 2022, 81.50 प्रतिशत",
+    "twelfth": "",
+    "graduation": "",
+    "bank": "",
+    "ifsc": "",
+    "photo": "पासपोर्ट साइज़ रंगीन फोटो",
+    "sign": "बाएँ अंगूठे का निशान, दायाँ अंगूठा भी रखा है",
+}
+
+FORM_ORDER = ["name", "father", "mother", "dob", "gender", "marital", "category", "disability",
+              "udid", "aadhaar", "address", "district", "state", "pin", "mobile", "email",
+              "tenth", "twelfth", "graduation", "bank", "ifsc", "photo", "sign"]
+
+
+def _form_load():
+    global _form_values
+    try:
+        with open(FORM_VALUES_FILE) as f:
+            d = json.load(f)
+        if isinstance(d, dict):
+            _form_values = {str(k): v for k, v in d.items() if isinstance(v, dict)}
+    except Exception:
+        _form_values = {}
+
+
+def _form_save():
+    try:
+        with open(FORM_VALUES_FILE, "w") as f:
+            json.dump(_form_values, f, ensure_ascii=False)
+    except Exception as e:
+        print("form save error", repr(e)[:150], flush=True)
+
+
+def _form_data(chat_id):
+    d = dict(FORM_DEFAULTS)
+    d.update(_form_values.get(str(chat_id)) or {})
+    return d
+
+
+def _form_label(key):
+    for k, lab, _al in FORM_FIELDS:
+        if k == key:
+            return lab
+    return key
+
+
+def _form_match(text):
+    t = (text or "").strip().lower()
+    for junk in ("बताइए", "बताओ", "क्या है", "क्या हैं", "कितना है", "क्या था", "?", "।", ",", "."):
+        t = t.replace(junk, "")
+    t = t.strip(" :-")
+    if not t or len(t) > 30:
+        return None
+    for key, lab, aliases in FORM_FIELDS:
+        if t == lab.lower():
+            return key
+        for al in aliases:
+            if t == al.lower():
+                return key
+    return None
+
+
+def _form_say(chat_id, key, val):
+    lab = _form_label(key)
+    body = lab + " - " + val
+    if key in FORM_SECRET:
+        body = body + "\n\nयह जानकारी आवाज़ में नहीं भेज रहा। स्क्रीन पढ़ने वाले से पढ़वा लीजिए।"
+    tg_send_text(chat_id, body)
+    if key not in FORM_SECRET:
+        tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
+        vp = make_voice(body, limit=400)
+        if vp:
+            tg_send_voice(chat_id, vp)
+    return True
+
+
+def form_help():
+    return ("फ़ॉर्म भरने के लिए आपकी जानकारी मेरे पास सेव है।\n\n"
+            "जो चाहिए उसका नाम लिखिए - जैसे आधार नंबर, जन्म तिथि, पता, पिता का नाम। मैं सिर्फ़ वही कीमत भेजूँगा, आप उसे फ़ॉर्म के खाने में टाइप कर लीजिए।\n\n"
+            "पूरी सूची देखनी हो तो सूची लिखिए। नई जानकारी जोड़नी या सुधारनी हो तो सेट लिखिए। फ़ॉर्म भरना शुरू करने के लिए फ़ॉर्म भरना है लिखिए।\n\n"
+            "साफ़ बात - मैं किसी सरकारी साइट पर फ़ॉर्म नहीं भरता और कुछ जमा नहीं करता। भरना और जमा करना आप खुद करेंगे, मैं सिर्फ़ जानकारी बताता हूँ।")
+
+
+def form_list(chat_id):
+    d = _form_data(chat_id)
+    saved, missing = [], []
+    for key, lab, _al in FORM_FIELDS:
+        if d.get(key):
+            saved.append(lab)
+        else:
+            missing.append(lab)
+    lines = ["फ़ॉर्म के लिए सेव जानकारी:"]
+    if saved:
+        lines.append("सेव है - " + ", ".join(saved))
+    if missing:
+        lines.append("अभी नहीं है - " + ", ".join(missing))
+    lines.append("")
+    lines.append("जो चाहिए उसका नाम लिखिए, मैं कीमत भेज दूँगा।")
+    tg_send_text(chat_id, "\n".join(lines))
+    msg = "आपकी जानकारी सेव है। जो चाहिए उसका नाम लिखिए।"
+    if missing:
+        msg = msg + " कुछ जानकारी अभी नहीं है, सूची में लिखा है।"
+    tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
+    vp = make_voice(msg, limit=300)
+    if vp:
+        tg_send_voice(chat_id, vp)
+
+
+def form_backup(chat_id):
+    d = _form_data(chat_id)
+    lines = ["आपकी फ़ॉर्म जानकारी, पूरी:"]
+    for key, lab, _al in FORM_FIELDS:
+        v = d.get(key)
+        if v:
+            lines.append(lab + " - " + v)
+    lines.append("")
+    lines.append("यह संदेश अपने पास सेव रखिए।")
+    tg_send_text(chat_id, "\n".join(lines))
+
+
+def _form_ask_next(chat_id):
+    st = _form_mode.get(chat_id) or {}
+    i = st.get("i", 0)
+    if i >= len(FORM_ORDER):
+        _form_mode.pop(chat_id, None)
+        tg_send_text(chat_id, "सारी जानकारी सेव हो गई। अब जो चाहिए उसका नाम लिखिए।")
+        return
+    key = FORM_ORDER[i]
+    lab = _form_label(key)
+    cur = _form_data(chat_id).get(key)
+    msg = lab + " बताइए।"
+    if cur:
+        msg = msg + " अभी सेव है - " + cur + "। बदलना नहीं है तो छोड़ो लिखिए।"
+    else:
+        msg = msg + " छोड़ना हो तो छोड़ो लिखिए।"
+    tg_send_text(chat_id, msg)
+    tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
+    vp = make_voice(msg, limit=300)
+    if vp:
+        tg_send_voice(chat_id, vp)
+
+
+def form_setup_start(chat_id):
+    _form_mode[chat_id] = {"setup": True, "i": 0}
+    tg_send_text(chat_id, "एक-एक जानकारी पूछता हूँ। जो बताइए वह सेव हो जाएगा। बीच में रोकना हो तो बंद लिखिए।")
+    _form_ask_next(chat_id)
+
+
+def form_setup_step(chat_id, text):
+    st = _form_mode.get(chat_id)
+    if not st or not st.get("setup"):
+        return False
+    t = (text or "").strip()
+    if not t or t.startswith("/"):
+        return False
+    low = t.lower()
+    if low in ("बंद", "रोको", "बस", "stop", "band"):
+        _form_mode.pop(chat_id, None)
+        tg_send_text(chat_id, "ठीक है, सेटअप रोक दिया। जो सेव हुआ वह रहेगा।")
+        return True
+    key = FORM_ORDER[st.get("i", 0)]
+    if low in ("छोड़ो", "छोड़", "skip", "नहीं", "nahi"):
+        pass
+    else:
+        with _form_lock:
+            d = _form_values.setdefault(str(chat_id), {})
+            d[key] = t[:300]
+            _form_save()
+        tg_send_text(chat_id, _form_label(key) + " सेव हो गया।")
+    st["i"] = st.get("i", 0) + 1
+    _form_ask_next(chat_id)
+    return True
+
+
+def form_plain(chat_id, text):
+    t = (text or "").strip()
+    if not t:
+        return False
+    low = t.lower()
+    if ("फ़ॉर्म" in t or "फॉर्म" in t or "form" in low) and ("भरन" in t or "भर रह" in t or "भरूँ" in t or "bhar" in low):
+        _form_mode[chat_id] = {"setup": False}
+        msg = ("ठीक है। जो खाना भरना हो उसका नाम लिखिए - जैसे नाम, पिता का नाम, जन्म तिथि, आधार नंबर, पता, वर्ग, दिव्यांगता, यूडीआईडी, मोबाइल, ईमेल, 10वीं, 12वीं, बैंक। "
+               "मैं सिर्फ़ कीमत भेजूँगा, भरना आप खुद करेंगे। मैं किसी साइट पर फ़ॉर्म नहीं भरता और कुछ जमा नहीं करता। बंद करना हो तो बंद लिखिए।")
+        tg_send_text(chat_id, msg)
+        tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
+        vp = make_voice("ठीक है। जो खाना भरना हो उसका नाम लिखिए। मैं सिर्फ़ कीमत बताऊँगा, भरना आप खुद करेंगे।", limit=300)
+        if vp:
+            tg_send_voice(chat_id, vp)
+        return True
+    in_mode = bool(_form_mode.get(chat_id))
+    if in_mode and low in ("बंद", "बस", "खत्म", "stop", "band"):
+        _form_mode.pop(chat_id, None)
+        tg_send_text(chat_id, "फ़ॉर्म मोड बंद।")
+        return True
+    key = _form_match(t)
+    if not key:
+        return False
+    if not in_mode and len(t) > 25:
+        return False
+    val = _form_data(chat_id).get(key)
+    if not val:
+        tg_send_text(chat_id, _form_label(key) + " अभी सेव नहीं है। बताइए तो सेव कर लूँगा, या सेट लिखकर जोड़िए।")
+        return True
+    return _form_say(chat_id, key, val)
+
+
+def form_command(chat_id, arg):
+    a = (arg or "").strip().lower()
+    if a in ("सूची", "list", "सब", "सारी"):
+        form_list(chat_id)
+        return True
+    if a in ("सेट", "setup", "भरो", "जोड़ो", "नया"):
+        form_setup_start(chat_id)
+        return True
+    if a in ("मिटाओ", "clear", "डिलीट", "delete", "हटाओ"):
+        with _form_lock:
+            _form_values.pop(str(chat_id), None)
+            _form_save()
+        _form_mode.pop(chat_id, None)
+        tg_send_text(chat_id, "आपकी सेव की हुई फ़ॉर्म जानकारी मिटा दी।")
+        return True
+    if a in ("बैकअप", "backup", "पूरा"):
+        form_backup(chat_id)
+        return True
+    if a in ("मदद", "help"):
+        tg_send_text(chat_id, form_help())
+        return True
+    if a:
+        key = _form_match(a)
+        if key:
+            val = _form_data(chat_id).get(key)
+            if not val:
+                tg_send_text(chat_id, _form_label(key) + " अभी सेव नहीं है। सेट लिखकर जोड़िए।")
+                return True
+            return _form_say(chat_id, key, val)
+    return False
 
 
 def open_link(chat_id, url, question):
@@ -1927,12 +2148,17 @@ def open_link(chat_id, url, question):
             return
         q = question or "इस पेज में क्या लिखा है, छोटे में बताइए।"
         try:
-            ans = ask_gemini(OPEN_PROMPT % (res.get("title", ""), res.get("url", url), q, text), system=TG_SYSTEM)
+            ans = ask_gemini(OPEN_PROMPT % (res.get("title", ""), res.get("url", url), q, text), system=TG_SYSTEM, lite=True)
         except Exception as e:
             print("open summarize error", repr(e)[:200], flush=True)
             ans = ""
         body = (ans or "").strip() or "पेज खुला, पर जवाब नहीं बन पाया।"
-        body = body + "\n\nलिंक: " + res.get("url", url)
+        with _lock:
+            _last_reply[chat_id] = body
+            h = _sessions.setdefault(chat_id, [])
+            h.append({"role": "user", "text": ("लिंक: " + url)[:500]})
+            h.append({"role": "model", "text": body[:4000]})
+            del h[:-10]
         tg_send_text(chat_id, body)
         tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
         vp = make_voice(body)
@@ -2892,9 +3118,15 @@ def tg_handle(update):
                 DIL_STATE.pop(chat_id, None)
             tg_send_text(chat_id, "नई बातचीत शुरू हो गई। अब अपना सवाल पूछिए।")
             return
+        if form_setup_step(chat_id, text):
+            return
+        if form_plain(chat_id, text):
+            return
         if low.startswith("/form") or text in ("फ़ॉर्म सहायक", "फॉर्म सहायक"):
             parts = text.split(maxsplit=1)
             arg = parts[1].strip().lower() if len(parts) > 1 else ""
+            if form_command(chat_id, arg):
+                return
             if arg and not text.startswith("फ़ॉर्म") and not text.startswith("फॉर्म"):
                 key = PORTAL_ALIASES.get(arg)
                 if key:
@@ -3413,15 +3645,7 @@ def tg_handle(update):
         if _url_m and not msg.get("voice") and not msg.get("audio") and not (msg.get("document") or msg.get("photo")):
             _u = _url_m.group(0)
             _q = (text.replace(_u, "") or "").strip()
-            link_answer(chat_id, _u, _q)
-            return
-        if low.startswith("/open"):
-            rest = text[5:].strip()
-            if not rest:
-                tg_send_text(chat_id, "जिस पेज को पढ़ना है उसका लिंक भेजिए - जैसे https://example.com - साथ में सवाल भी लिख सकते हैं।")
-                return
-            bits = rest.split(maxsplit=1)
-            link_answer(chat_id, bits[0], bits[1] if len(bits) > 1 else None)
+            open_link(chat_id, _u, _q)
             return
         if low.startswith("/news") or low.startswith("/ca") or low.startswith("/currentaffairs"):
             tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
@@ -4021,6 +4245,7 @@ def tg_status(secret):
 
 
 _rem_load()
+_form_load()
 threading.Thread(target=_rem_loop, daemon=True).start()
 
 

@@ -1,0 +1,419 @@
+{
+ "source": "UPSC Civil Services Examination 2026, Examination Notice No 05/2026-CSE (04.02.2026), Section III: Syllabi",
+ "url": "https://upsc.gov.in/uploads/2026/05/Civil-Services-Preliminary-Examination-2026-Notice-E.pdf",
+ "note": "hi = पढ़ने के लिए आसान हिंदी; en = UPSC के नोटिस का असली पाठ",
+ "papers": [
+  {
+   "exam": "प्रारंभिक परीक्षा (Prelims)",
+   "paper": "Paper I - सामान्य अध्ययन (200 अंक)",
+   "topics": [
+    {
+     "id": "p1-1",
+     "hi": "राष्ट्रीय और अंतरराष्ट्रीय महत्व की समसामयिक घटनाएँ",
+     "en": "Current events of national and international importance."
+    },
+    {
+     "id": "p1-2",
+     "hi": "भारत का इतिहास और भारतीय राष्ट्रीय आंदोलन",
+     "en": "History of India and Indian National Movement."
+    },
+    {
+     "id": "p1-3",
+     "hi": "भारत और विश्व का भूगोल - भौतिक, सामाजिक, आर्थिक भूगोल",
+     "en": "Indian and World Geography-Physical, Social, Economic Geography of India and the World."
+    },
+    {
+     "id": "p1-4",
+     "hi": "भारतीय राजव्यवस्था और शासन - संविधान, राजनीतिक व्यवस्था, पंचायती राज, लोक नीति, अधिकार के मुद्दे",
+     "en": "Indian Polity and Governance-Constitution, Political System, Panchayati Raj, Public Policy, Rights Issues, etc."
+    },
+    {
+     "id": "p1-5",
+     "hi": "आर्थिक और सामाजिक विकास - सतत विकास, गरीबी, समावेशन, जनसांख्यिकी, सामाजिक क्षेत्र की योजनाएँ",
+     "en": "Economic and Social Development-Sustainable Development, Poverty, Inclusion, Demographics, Social Sector Initiatives, etc."
+    },
+    {
+     "id": "p1-6",
+     "hi": "पर्यावरण पारिस्थितिकी, जैव विविधता और जलवायु परिवर्तन के सामान्य मुद्दे",
+     "en": "General issues on Environmental ecology, Bio-diversity and Climate Change - that do not require subject specialization."
+    },
+    {
+     "id": "p1-7",
+     "hi": "सामान्य विज्ञान",
+     "en": "General Science."
+    }
+   ]
+  },
+  {
+   "exam": "प्रारंभिक परीक्षा (Prelims)",
+   "paper": "Paper II - CSAT (200 अंक, केवल योग्यता - 33%)",
+   "topics": [
+    {
+     "id": "p2-1",
+     "hi": "समझ (Comprehension)",
+     "en": "Comprehension;"
+    },
+    {
+     "id": "p2-2",
+     "hi": "पारस्परिक कौशल और संचार कौशल",
+     "en": "Interpersonal skills including communication skills;"
+    },
+    {
+     "id": "p2-3",
+     "hi": "तार्किक और विश्लेषणात्मक क्षमता",
+     "en": "Logical reasoning and analytical ability;"
+    },
+    {
+     "id": "p2-4",
+     "hi": "निर्णय लेना और समस्या समाधान",
+     "en": "Decision making and problem solving;"
+    },
+    {
+     "id": "p2-5",
+     "hi": "सामान्य मानसिक योग्यता",
+     "en": "General mental ability;"
+    },
+    {
+     "id": "p2-6",
+     "hi": "मूल संख्यात्मकता (कक्षा 10 स्तर) और डेटा व्याख्या",
+     "en": "Basic numeracy (numbers and their relations, orders of magnitude, etc.) (Class X level), Data interpretation (charts, graphs, tables, data sufficiency etc. - Class X level);"
+    }
+   ]
+  },
+  {
+   "exam": "मुख्य परीक्षा (Mains)",
+   "paper": "Paper-I - निबंध (Essay)",
+   "topics": [
+    {
+     "id": "m-essay-1",
+     "hi": "कई विषयों पर निबंध, विषय के साथ जुड़े रहना, व्यवस्थित और संक्षिप्त लेखन",
+     "en": "Candidates may be required to write essays on multiple topics. They will be expected to keep closely to the subject of the essay to arrange their ideas in orderly fashion, and to write concisely. Credit will be given for effective and exact expression."
+    }
+   ]
+  },
+  {
+   "exam": "मुख्य परीक्षा (Mains)",
+   "paper": "Paper-II - सामान्य अध्ययन I: भारतीय विरासत, संस्कृति, इतिहास, भूगोल और समाज",
+   "topics": [
+    {
+     "id": "gs1-1",
+     "hi": "भारतीय संस्कृति - कला रूप, साहित्य और वास्तुकला (प्राचीन से आधुनिक)",
+     "en": "Indian culture will cover the salient aspects of Art Forms, literature and Architecture from ancient to modern times."
+    },
+    {
+     "id": "gs1-2",
+     "hi": "आधुनिक भारतीय इतिहास (18वीं सदी के मध्य से वर्तमान तक) - महत्वपूर्ण घटनाएँ, व्यक्तित्व, मुद्दे",
+     "en": "Modern Indian history from about the middle of the eighteenth century until the present- significant events, personalities, issues."
+    },
+    {
+     "id": "gs1-3",
+     "hi": "स्वतंत्रता संग्राम - विभिन्न चरण और योगदान",
+     "en": "The Freedom Struggle - its various stages and important contributors/contributions from different parts of the country."
+    },
+    {
+     "id": "gs1-4",
+     "hi": "स्वतंत्रता के बाद देश का एकीकरण और पुनर्गठन",
+     "en": "Post-independence consolidation and reorganization within the country."
+    },
+    {
+     "id": "gs1-5",
+     "hi": "विश्व का इतिहास - औद्योगिक क्रांति, विश्व युद्ध, सीमाओं का पुनर्निर्धारण, उपनिवेशवाद, विउपनिवेशीकरण, साम्यवाद-पूंजीवाद-समाजवाद",
+     "en": "History of the world will include events from 18th century such as industrial revolution, world wars, redrawal of national boundaries, colonization, decolonization, political philosophies like communism, capitalism, socialism etc.- their forms and effect on the society."
+    },
+    {
+     "id": "gs1-6",
+     "hi": "भारतीय समाज की मुख्य विशेषताएँ, भारत की विविधता",
+     "en": "Salient features of Indian Society, Diversity of India."
+    },
+    {
+     "id": "gs1-7",
+     "hi": "महिलाओं की भूमिका और महिला संगठन, जनसंख्या, गरीबी और विकास, शहरीकरण की समस्याएँ",
+     "en": "Role of women and women's organization, population and associated issues, poverty and developmental issues, urbanization, their problems and their remedies."
+    },
+    {
+     "id": "gs1-8",
+     "hi": "वैश्वीकरण का भारतीय समाज पर प्रभाव",
+     "en": "Effects of globalization on Indian society."
+    },
+    {
+     "id": "gs1-9",
+     "hi": "सामाजिक सशक्तिकरण, सांप्रदायिकता, क्षेत्रवाद और धर्मनिरपेक्षता",
+     "en": "Social empowerment, communalism, regionalism & secularism."
+    },
+    {
+     "id": "gs1-10",
+     "hi": "विश्व के भौतिक भूगोल की मुख्य विशेषताएँ",
+     "en": "Salient features of world's physical geography."
+    },
+    {
+     "id": "gs1-11",
+     "hi": "प्राकृतिक संसाधनों का वितरण, प्राथमिक-द्वितीयक-तृतीयक उद्योगों की अवस्थिति के कारक",
+     "en": "Distribution of key natural resources across the world (including South Asia and the Indian sub-continent); factors responsible for the location of primary, secondary, and tertiary sector industries in various parts of the world (including India)."
+    },
+    {
+     "id": "gs1-12",
+     "hi": "भूकंप, सुनामी, ज्वालामुखी, चक्रवात जैसी भूभौतिक घटनाएँ, जल-निकायों और हिमच्छदों में बदलाव, वनस्पति और जीव-जंतु पर प्रभाव",
+     "en": "Important Geophysical phenomena such as earthquakes, Tsunami, Volcanic activity, cyclone etc., geographical features and their location-changes in critical geographical features (including water-bodies and ice-caps) and in flora and fauna and the effects of such changes."
+    }
+   ]
+  },
+  {
+   "exam": "मुख्य परीक्षा (Mains)",
+   "paper": "Paper-III - सामान्य अध्ययन II: शासन, संविधान, राजव्यवस्था, सामाजिक न्याय और अंतरराष्ट्रीय संबंध",
+   "topics": [
+    {
+     "id": "gs2-1",
+     "hi": "भारतीय संविधान - ऐतिहासिक आधार, विकास, विशेषताएँ, संशोधन, महत्वपूर्ण प्रावधान, मूल ढाँचा",
+     "en": "Indian Constitution-historical underpinnings, evolution, features, amendments, significant provisions and basic structure."
+    },
+    {
+     "id": "gs2-2",
+     "hi": "संघ और राज्यों के कार्य और जिम्मेदारियाँ, संघीय ढाँचे की चुनौतियाँ, स्थानीय स्तर तक शक्ति और वित्त का हस्तांतरण",
+     "en": "Functions and responsibilities of the Union and the States, issues and challenges pertaining to the federal structure, devolution of powers and finances up to local levels and challenges therein."
+    },
+    {
+     "id": "gs2-3",
+     "hi": "शक्तियों का पृथक्करण, विवाद निपटान तंत्र और संस्थाएँ",
+     "en": "Separation of powers between various organs dispute redressal mechanisms and institutions."
+    },
+    {
+     "id": "gs2-4",
+     "hi": "भारतीय संवैधानिक व्यवस्था की अन्य देशों से तुलना",
+     "en": "Comparison of the Indian constitutional scheme with that of other countries."
+    },
+    {
+     "id": "gs2-5",
+     "hi": "संसद और राज्य विधानमंडल - संरचना, कार्यप्रणाली, कार्य संचालन, शक्तियाँ और विशेषाधिकार",
+     "en": "Parliament and State legislatures-structure, functioning, conduct of business, powers & privileges and issues arising out of these."
+    },
+    {
+     "id": "gs2-6",
+     "hi": "कार्यपालिका और न्यायपालिका की संरचना और कार्य, मंत्रालय और विभाग, दबाव समूह",
+     "en": "Structure, organization and functioning of the Executive and the Judiciary-Ministries and Departments of the Government; pressure groups and formal/informal associations and their role in the Polity."
+    },
+    {
+     "id": "gs2-7",
+     "hi": "जनप्रतिनिधित्व अधिनियम की मुख्य विशेषताएँ",
+     "en": "Salient features of the Representation of People's Act."
+    },
+    {
+     "id": "gs2-8",
+     "hi": "संवैधानिक पदों पर नियुक्ति, संवैधानिक निकायों की शक्तियाँ और जिम्मेदारियाँ",
+     "en": "Appointment to various Constitutional posts, powers, functions and responsibilities of various Constitutional Bodies."
+    },
+    {
+     "id": "gs2-9",
+     "hi": "सांविधिक, नियामक और अर्ध-न्यायिक निकाय",
+     "en": "Statutory, regulatory and various quasi-judicial bodies."
+    },
+    {
+     "id": "gs2-10",
+     "hi": "सरकारी नीतियाँ और हस्तक्षेप, उनके डिज़ाइन और क्रियान्वयन के मुद्दे",
+     "en": "Government policies and interventions for development in various sectors and issues arising out of their design and implementation."
+    },
+    {
+     "id": "gs2-11",
+     "hi": "विकास प्रक्रिया, NGO, SHG, दानकर्ता और हितधारकों की भूमिका",
+     "en": "Development processes and the development industry -the role of NGOs, SHGs, various groups and associations, donors, charities, institutional and other stakeholders."
+    },
+    {
+     "id": "gs2-12",
+     "hi": "कमजोर वर्गों के लिए केंद्र और राज्य की कल्याण योजनाएँ, उनकी कार्यप्रणाली और संरक्षण कानून",
+     "en": "Welfare schemes for vulnerable sections of the population by the Centre and States and the performance of these schemes; mechanisms, laws, institutions and Bodies constituted for the protection and betterment of these vulnerable sections."
+    },
+    {
+     "id": "gs2-13",
+     "hi": "स्वास्थ्य, शिक्षा और मानव संसाधन से जुड़े सामाजिक क्षेत्र के मुद्दे",
+     "en": "Issues relating to development and management of Social Sector/Services relating to Health, Education, Human Resources."
+    },
+    {
+     "id": "gs2-14",
+     "hi": "गरीबी और भूख से जुड़े मुद्दे",
+     "en": "Issues relating to poverty and hunger."
+    },
+    {
+     "id": "gs2-15",
+     "hi": "शासन, पारदर्शिता और जवाबदेही, ई-गवर्नेंस, नागरिक चार्टर",
+     "en": "Important aspects of governance, transparency and accountability, e-governance- applications, models, successes, limitations, and potential; citizens charters, transparency & accountability and institutional and other measures."
+    },
+    {
+     "id": "gs2-16",
+     "hi": "लोकतंत्र में सिविल सेवा की भूमिका",
+     "en": "Role of civil services in a democracy."
+    },
+    {
+     "id": "gs2-17",
+     "hi": "भारत और उसके पड़ोसी देशों के संबंध",
+     "en": "India and its neighborhood- relations."
+    },
+    {
+     "id": "gs2-18",
+     "hi": "द्विपक्षीय, क्षेत्रीय और वैश्विक समूह और समझौते",
+     "en": "Bilateral, regional and global groupings and agreements involving India and/or affecting India's interests."
+    },
+    {
+     "id": "gs2-19",
+     "hi": "विकसित और विकासशील देशों की नीतियों का भारत पर प्रभाव, प्रवासी भारतीय",
+     "en": "Effect of policies and politics of developed and developing countries on India's interests, Indian diaspora."
+    },
+    {
+     "id": "gs2-20",
+     "hi": "महत्वपूर्ण अंतरराष्ट्रीय संस्थाएँ और मंच - संरचना और अधिदेश",
+     "en": "Important International institutions, agencies and fora- their structure, mandate."
+    }
+   ]
+  },
+  {
+   "exam": "मुख्य परीक्षा (Mains)",
+   "paper": "Paper-IV - सामान्य अध्ययन III: प्रौद्योगिकी, आर्थिक विकास, जैव विविधता, पर्यावरण, सुरक्षा और आपदा प्रबंधन",
+   "topics": [
+    {
+     "id": "gs3-1",
+     "hi": "भारतीय अर्थव्यवस्था - योजना, संसाधन जुटाना, वृद्धि, विकास और रोज़गार",
+     "en": "Indian Economy and issues relating to planning, mobilization, of resources, growth, development and employment."
+    },
+    {
+     "id": "gs3-2",
+     "hi": "समावेशी विकास और उससे जुड़े मुद्दे",
+     "en": "Inclusive growth and issues arising from it."
+    },
+    {
+     "id": "gs3-3",
+     "hi": "सरकारी बजट",
+     "en": "Government Budgeting."
+    },
+    {
+     "id": "gs3-4",
+     "hi": "प्रमुख फसलें और फसल पैटर्न, सिंचाई के प्रकार, कृषि उपज का भंडारण-परिवहन-विपणन, किसानों के लिए ई-तकनीक",
+     "en": "Major crops-cropping patterns in various parts of the country, - different types of irrigation and irrigation systems storage, transport and marketing of agricultural produce and issues and related constraints; e-technology in the aid of farmers."
+    },
+    {
+     "id": "gs3-5",
+     "hi": "प्रत्यक्ष और अप्रत्यक्ष कृषि सब्सिडी, न्यूनतम समर्थन मूल्य, सार्वजनिक वितरण प्रणाली, बफर स्टॉक, खाद्य सुरक्षा, पशुधन अर्थशास्त्र",
+     "en": "Issues related to direct and indirect farm subsidies and minimum support prices; Public Distribution System- objectives, functioning, limitations, revamping; issues of buffer stocks and food security; Technology missions; economics of animal-rearing."
+    },
+    {
+     "id": "gs3-6",
+     "hi": "खाद्य प्रसंस्करण और संबंधित उद्योग - दायरा, महत्व, आपूर्ति श्रृंखला",
+     "en": "Food processing and related industries in India- scope' and significance, location, upstream and downstream requirements, supply chain management."
+    },
+    {
+     "id": "gs3-7",
+     "hi": "भारत में भूमि सुधार",
+     "en": "Land reforms in India."
+    },
+    {
+     "id": "gs3-8",
+     "hi": "उदारीकरण का अर्थव्यवस्था पर प्रभाव, औद्योगिक नीति में बदलाव और औद्योगिक वृद्धि",
+     "en": "Effects of liberalization on the economy, changes in industrial policy and their effects on industrial growth."
+    },
+    {
+     "id": "gs3-9",
+     "hi": "आधारभूत संरचना - ऊर्जा, बंदरगाह, सड़क, हवाई अड्डे, रेलवे",
+     "en": "Infrastructure: Energy, Ports, Roads, Airports, Railways etc."
+    },
+    {
+     "id": "gs3-10",
+     "hi": "निवेश मॉडल",
+     "en": "Investment models."
+    },
+    {
+     "id": "gs3-11",
+     "hi": "विज्ञान और प्रौद्योगिकी - विकास, अनुप्रयोग और रोज़मर्रा के जीवन पर प्रभाव",
+     "en": "Science and Technology- developments and their applications and effects in everyday life."
+    },
+    {
+     "id": "gs3-12",
+     "hi": "विज्ञान और तकनीक में भारतीयों की उपलब्धियाँ, तकनीक का स्वदेशीकरण",
+     "en": "Achievements of Indians in science & technology; indigenization of technology and developing new technology."
+    },
+    {
+     "id": "gs3-13",
+     "hi": "IT, अंतरिक्ष, कंप्यूटर, रोबोटिक्स, नैनो-प्रौद्योगिकी, जैव-प्रौद्योगिकी और बौद्धिक संपदा अधिकार",
+     "en": "Awareness in the fields of IT, Space, Computers, robotics, nano-technology, bio-technology and issues relating to intellectual property rights."
+    },
+    {
+     "id": "gs3-14",
+     "hi": "संरक्षण, पर्यावरण प्रदूषण और क्षरण, पर्यावरण प्रभाव आकलन",
+     "en": "Conservation, environmental pollution and degradation, environmental impact assessment."
+    },
+    {
+     "id": "gs3-15",
+     "hi": "आपदा और आपदा प्रबंधन",
+     "en": "Disaster and disaster management."
+    },
+    {
+     "id": "gs3-16",
+     "hi": "विकास और उग्रवाद के प्रसार के बीच संबंध",
+     "en": "Linkages between development and spread of extremism."
+    },
+    {
+     "id": "gs3-17",
+     "hi": "आंतरिक सुरक्षा की चुनौतियों में बाहरी राज्य और गैर-राज्य अभिकर्ताओं की भूमिका",
+     "en": "Role of external state and non-state actors in creating challenges to internal security."
+    },
+    {
+     "id": "gs3-18",
+     "hi": "संचार नेटवर्क से आंतरिक सुरक्षा की चुनौतियाँ, मीडिया और सोशल मीडिया, साइबर सुरक्षा, मनी लॉन्ड्रिंग और उसकी रोकथाम",
+     "en": "Challenges to internal security through communication networks, role of media and social networking sites in internal security challenges, basics of cyber security; money-laundering and its prevention."
+    },
+    {
+     "id": "gs3-19",
+     "hi": "सीमावर्ती क्षेत्रों में सुरक्षा चुनौतियाँ, संगठित अपराध और आतंकवाद का संबंध",
+     "en": "Security challenges and their management in border areas - linkages of organized crime with terrorism."
+    },
+    {
+     "id": "gs3-20",
+     "hi": "विभिन्न सुरक्षा बल और एजेंसियाँ तथा उनका अधिदेश",
+     "en": "Various Security forces and agencies and their mandate."
+    }
+   ]
+  },
+  {
+   "exam": "मुख्य परीक्षा (Mains)",
+   "paper": "Paper-V - सामान्य अध्ययन IV: नैतिकता, सत्यनिष्ठा और योग्यता",
+   "topics": [
+    {
+     "id": "gs4-1",
+     "hi": "नैतिकता और मानवीय संबंध - सार, निर्धारक, परिणाम, निजी और सार्वजनिक संबंधों में नैतिकता, मानवीय मूल्य और महान नेताओं-सुधारकों से सीख",
+     "en": "Ethics and Human Interface: Essence, determinants and consequences of Ethics in-human actions; dimensions of ethics; ethics - in private and public relationships. Human Values - lessons from the lives and teachings of great leaders, reformers and administrators; role of family society and educational institutions in inculcating values."
+    },
+    {
+     "id": "gs4-2",
+     "hi": "अभिवृत्ति - सामग्री, संरचना, कार्य, विचार और व्यवहार से संबंध, सामाजिक प्रभाव और अनुनय",
+     "en": "Attitude: content, structure, function; its influence and relation with thought and behaviour; moral and political attitudes; social influence and persuasion."
+    },
+    {
+     "id": "gs4-3",
+     "hi": "सिविल सेवा के लिए योग्यता और आधारभूत मूल्य - सत्यनिष्ठा, निष्पक्षता, वस्तुनिष्ठता, सहानुभूति, सहिष्णुता",
+     "en": "Aptitude and foundational values for Civil Service, integrity, impartiality and non-partisanship, objectivity, dedication to public service, empathy, tolerance and compassion towards the weaker-sections."
+    },
+    {
+     "id": "gs4-4",
+     "hi": "भावनात्मक बुद्धि - अवधारणा, उपयोगिता और प्रशासन में अनुप्रयोग",
+     "en": "Emotional intelligence-concepts, and their utilities and application in administration and governance."
+    },
+    {
+     "id": "gs4-5",
+     "hi": "भारत और विश्व के नैतिक विचारकों और दार्शनिकों का योगदान",
+     "en": "Contributions of moral thinkers and philosophers from India and world."
+    },
+    {
+     "id": "gs4-6",
+     "hi": "लोक सेवा मूल्य और लोक प्रशासन में नैतिकता - स्थिति, समस्याएँ, दुविधाएँ, कानून-नियम-अंतःकरण, जवाबदेही, कॉर्पोरेट गवर्नेंस",
+     "en": "Public/Civil service values and Ethics in Public administration: Status and problems; ethical concerns and dilemmas in government and private institutions; laws, rules, regulations and conscience as sources of ethical guidance; accountability and ethical governance; strengthening of ethical and moral values in governance; ethical issues in international relations and funding; corporate governance."
+    },
+    {
+     "id": "gs4-7",
+     "hi": "शासन में सत्यनिष्ठा - लोक सेवा की अवधारणा, सूचना का अधिकार, आचार संहिता, नागरिक चार्टर, कार्य संस्कृति, भ्रष्टाचार की चुनौतियाँ",
+     "en": "Probity in Governance: Concept of public service; Philosophical basis of governance and probity; Information sharing and transparency in government, Right to Information, Codes of Ethics, Codes of Conduct, Citizen's Charters, Work culture, Quality of service delivery, Utilization of public funds, challenges of corruption."
+    },
+    {
+     "id": "gs4-8",
+     "hi": "ऊपर के मुद्दों पर केस स्टडी",
+     "en": "Case Studies on above issues."
+    }
+   ]
+  }
+ ]
+}

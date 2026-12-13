@@ -29,6 +29,12 @@ except Exception as _kb_err:  # index missing: bot still works, just without his
     study_kb = None
     print("kb import failed", repr(_kb_err)[:200], flush=True)
 
+try:
+    import syllabus as upsc
+except Exception as _syl_err:
+    upsc = None
+    print("syllabus import failed", repr(_syl_err)[:200], flush=True)
+
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 19 * 1024 * 1024
 
@@ -633,6 +639,7 @@ WELCOME = """नमस्ते आज़ाद! मैं आपका स्�
 /quiz - अभ्यास के 5 सवाल
 /notes विषय - नोट्स की Word फ़ाइल
 /kitab सवाल - आपकी अपनी किताबों और नोट्स में खोज
+/syllabus सवाल - UPSC सिलेबस में है या नहीं
 /jobs - ताज़ा सरकारी भर्तियाँ
 /open लिंक - पेज पढ़कर जवाब
 /pdf विषय - छोटा PDF
@@ -664,6 +671,7 @@ HELP = """कैसे इस्तेमाल करें:
 11. /open लिंक - कोई सार्वजनिक पेज खोलकर उसका जवाब हिंदी में। लॉगिन वाले पेज नहीं खोलता।
 12. /pdf विषय - छोटा PDF। /book विषय 100 - बड़ी किताब PDF में, भाग-भाग करके। /continue - अधूरी किताब आगे बढ़ाइए।
 13. /samjhao सवाल - शिक्षक की तरह कदम-दर-कदम समझाया जाएगा, पूरे शब्दों में, आवाज़ में भी।
+13ख. /syllabus सवाल - UPSC सिविल सेवा (प्रारंभिक और मुख्य) के सिलेबस में यह टॉपिक है या नहीं, किस पेपर में है। /syllabus अकेला - पूरा सिलेबस। /syllabus कवर - किन टॉपिक पर आपकी किताबों में सामग्री है और किन पर नहीं।
 13क. /kitab सवाल - आपकी अपनी किताबों और नोट्स (DSSSB, SSC MTS, चारों यूनिवर्सिटी पेपर) में खोजकर बताया जाएगा कि किस किताब और किस पेज या इकाई में है। सामान्य सवालों के जवाब भी पहले इन्हीं किताबों से आते हैं, और अंत में स्रोत लिखा आता है।
 18. /maths सवाल - गणित का सवाल। हर कदम अलग पंक्ति में, संख्याएँ अंकों में, गुणा-भाग शब्दों में, और जवाब आवाज़ में भी। /maths अकेला लिखने पर सूची आएगी।
     गणित का सवाल सीधे भी पूछ सकते हैं, जैसे "500 का 20 प्रतिशत कितना है" - बॉट खुद समझ लेगा।
@@ -2467,6 +2475,30 @@ def tg_handle(update):
             tg_send_text(chat_id, "कुछ लिखिए या आवाज़ भेजिए, मैं जवाब दूँगा।")
             return
 
+        if low.startswith("/syllabus") or low.startswith("/sillabus") or text.startswith("सिलेबस"):
+            if not upsc:
+                tg_send_text(chat_id, "सिलेबस अभी लोड नहीं है।")
+                return
+            q = re.sub(r"^(/syllabus|/sillabus|सिलेबस)", "", text, flags=re.I).strip(" :,-")
+            if not q:
+                tg_send_text(chat_id, upsc.overview())
+                return
+            if q.lower() in ("कवर", "cover", "कहाँ है", "kahan hai", "बाकी", "left"):
+                tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
+                tg_send_text(chat_id, upsc.coverage_text())
+                return
+            tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
+            hits = upsc.search(q, 4)
+            if not hits:
+                tg_send_text(chat_id, "यह टॉपिक UPSC सिविल सेवा सिलेबस में सीधा नहीं मिला। /syllabus से पूरा सिलेबस देखिए।")
+                return
+            lines = ["यह सिलेबस में है:"]
+            for t in hits:
+                lines.append("- " + (t.get("paper") or "") + "\n  " + (t.get("hi") or ""))
+            lines.append("आधिकारिक अंग्रेज़ी पाठ: " + (hits[0].get("en") or "")[:300])
+            tg_send_text(chat_id, "\n".join(lines))
+            return
+
         if low.startswith("/kitab") or low.startswith("/khoj") or text.startswith("किताब में खोज"):
             q = re.sub(r"^(/kitab|/khoj|किताब में खोज)", "", text, flags=re.I).strip(" :,-")
             if not q:
@@ -2547,7 +2579,14 @@ def tg_handle(update):
 
 @app.route("/health", methods=["GET"])
 def health():
-    return "ok maths-1", 200
+    kb_n = -1
+    if study_kb:
+        try:
+            kb_n = int(study_kb.stats().get("chunks") or 0)
+        except Exception:
+            kb_n = -1
+    syl_n = len(upsc.all_topics()) if upsc else 0
+    return "ok maths-1 kb-%d syl-%d" % (kb_n, syl_n), 200
 
 
 @app.route("/tg/<secret>", methods=["POST"])

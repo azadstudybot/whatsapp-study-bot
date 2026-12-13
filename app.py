@@ -1117,6 +1117,58 @@ def tg_send_text(chat_id, text, kb=True):
         tg_call("sendMessage", params)
 
 
+PDF_DEEP = """नीचे एक PDF की सामग्री है। इसे पढ़कर आज़ाद के लिए विस्तृत नोट्स हिंदी में बनाइए - मुख्य बातें, परिभाषाएँ, ज़रूरी तथ्य और परीक्षा में पूछे जाने वाले बिंदु। किसी स्रोत, किताब या वेबसाइट का नाम मत लिखिए। साफ़ छोटे वाक्यों में, तारे और हैश नहीं।
+
+सामग्री:
+%s"""
+
+PDF_SCRIPT = """नीचे एक PDF की सामग्री है। इसका ऐसा हिंदी स्क्रिप्ट बनाइए जो सुनने में आसान हो - लगभग 600 शब्द, सीधे वाक्य, कोई तारे, हैश, कोष्ठक या स्रोत का नाम नहीं। पहले बताइए कि फ़ाइल किस बारे में है, फिर मुख्य बातें क्रम से।
+
+सामग्री:
+%s"""
+
+
+def pdf_text(data):
+    """PDF से टेक्स्ट निकालिए।"""
+    try:
+        from pypdf import PdfReader
+        r = PdfReader(io.BytesIO(data))
+        t = "\n".join((p.extract_text() or "") for p in r.pages)
+        return t.strip()
+    except Exception as e:
+        print("pdf extract error", repr(e)[:150], flush=True)
+        return ""
+
+
+def pdf_work(chat_id, data):
+    """PDF से विस्तृत नोट्स और आवाज़ बनाइए।"""
+    txt = pdf_text(data)
+    if len(txt) < 200:
+        tg_send_text(chat_id, ("यह PDF स्कैन की हुई कॉपी लगती है - इसमें से टेक्स्ट नहीं निकलता, इसलिए नोट्स या आवाज़ नहीं बन सकती।\n\n"
+                               "इसके बदले ये काम करेंगे: उसी फ़ाइल का टेक्स्ट वाला PDF भेजिए, या पन्नों की फ़ोटो भेजिए - उन्हें पढ़कर नोट्स और आवाज़ बना दूँगा।"))
+        return
+    txt = txt[:60000]
+    tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
+    try:
+        notes = ask_gemini(PDF_DEEP % txt, system=TG_SYSTEM, lite=True)
+    except Exception as e:
+        notes = ""
+        print("pdf notes error", repr(e)[:150], flush=True)
+    if notes:
+        tg_send_text(chat_id, clean_text(notes))
+    tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
+    try:
+        script = ask_gemini(PDF_SCRIPT % txt[:30000], system=TG_SYSTEM, lite=True)
+    except Exception as e:
+        script = ""
+        print("pdf script error", repr(e)[:150], flush=True)
+    vp = make_voice(script, limit=900) if script else None
+    if vp:
+        tg_send_voice(chat_id, vp)
+    else:
+        tg_send_text(chat_id, "आवाज़ नहीं बन पाई - आवाज़ सेवा की सीमा पूरी हो गई है।")
+
+
 def tg_download(file_id):
     j = tg_call("getFile", {"file_id": file_id})
     if not j or not j.get("ok"):
@@ -3098,6 +3150,10 @@ def tg_handle(update):
             m = (doc.get("mime_type") or "").split(";")[0]
             if m == "application/pdf":
                 media = tg_download(doc.get("file_id"))
+                cap = (msg.get("caption") or "").strip()
+                if not cap or cap.lower().startswith("/pdf") or cap in ("audio", "आवाज़", "deep", "deepdive"):
+                    pdf_work(chat_id, media)
+                    return
                 mime = m
                 if not text:
                     text = "इस PDF की सामग्री पढ़कर जवाब दीजिए।"
@@ -3120,6 +3176,7 @@ def tg_handle(update):
             tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
             res = live.answer([c for c, _ in _clients()], LIVE_MODELS, q, want_news=True)
             body = live.format_reply(res)
+            print("live reply", res.get("ok"), res.get("model"), flush=True)
             tg_send_text(chat_id, body)
             tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
             vp = make_voice(body)
@@ -3216,6 +3273,7 @@ def tg_handle(update):
         if not media and live and live.is_current_question(kb_query):
             res = live.answer([c for c, _ in _clients()], LIVE_MODELS, kb_query, want_news=True)
             body = live.format_reply(res)
+            print("live reply", res.get("ok"), res.get("model"), flush=True)
             tg_send_text(chat_id, body)
             tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
             vp = make_voice(body)
@@ -3234,6 +3292,7 @@ def tg_handle(update):
                 res = live.answer([c for c, _ in _clients()], LIVE_MODELS, kb_query)
                 if res.get("ok"):
                     body = live.format_reply(res)
+            print("live reply", res.get("ok"), res.get("model"), flush=True)
                     tg_send_text(chat_id, body)
                     tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
                     vp = make_voice(body)
@@ -3324,17 +3383,6 @@ def tg_selftest(secret):
     if request.args.get("form"):
         return jsonify({"form_text": FORM_TEXT})
     demo = request.args.get("demo")
-    if demo == "live":
-        if not live:
-            return jsonify({"ok": False, "error": "live module not loaded"})
-        q = request.args.get("q") or "आज दिल्ली में सोने का भाव"
-        try:
-            res = live.answer([c for c, _ in _clients()], LIVE_MODELS, q, want_news=True)
-        except Exception as e:
-            return jsonify({"ok": False, "error": repr(e)[:300]})
-        return jsonify({"ok": res.get("ok"), "model": res.get("model"),
-                        "current": res.get("current"), "found": res.get("found"),
-                        "text": (live.format_reply(res) or "")[:1500]})
     if demo == "quiz":
         d = json_gemini(QUIZ_PROMPT % "सामान्य ज्ञान")
         items = d.get("questions") or []

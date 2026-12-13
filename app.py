@@ -631,6 +631,7 @@ MATHS_CHECK_SYS = "आप गणित के शिक्षक हैं औ�
 # ---------------- डीप डाइव (deep dive) ----------------
 DEEP_STATE = {}
 DEEP_RUNNING = set()
+DEEP_JOB = {}
 DEEP_PAUSE = 5
 
 DEEP_HELP = """डीप डाइव - किसी भी विषय की लंबी, पूरी व्याख्या, सरल हिंदी में।
@@ -3013,6 +3014,54 @@ def tg_selftest(secret):
             return jsonify(res)
         except Exception as e:
             return jsonify({"q": q, "error": repr(e)[:400]})
+    if demo == "deepdivejob":
+        # पूरा डीप डाइव पीछे चलाकर जाँचने के लिए: start=1 से शुरू, status=1 से हाल
+        if request.args.get("start"):
+            q = request.args.get("q") or "भारतीय संविधान"
+            voice = bool(request.args.get("voice"))
+
+            def _run():
+                DEEP_JOB.clear()
+                DEEP_JOB.update({"state": "running", "q": q, "t0": time.time(), "sent": []})
+                try:
+                    orig = tg_send_text
+
+                    def spy(cid, text, kb=True):
+                        DEEP_JOB["sent"].append({"chars": len(text or ""), "head": (text or "")[:60]})
+                        DEEP_JOB["parts_done"] = sum(1 for x in DEEP_JOB["sent"] if (x.get("head") or "").startswith("भाग "))
+                        return None
+                    globals()["tg_send_text"] = spy
+                    try:
+                        deep_dive(0, q)
+                    finally:
+                        globals()["tg_send_text"] = orig
+                    st = DEEP_STATE.get(0) or {}
+                    out = {"parts": len(st.get("parts") or []), "words": deepdive.word_count(st.get("text") or ""),
+                           "seconds": round(time.time() - DEEP_JOB["t0"], 1)}
+                    if voice and st.get("parts"):
+                        tv = time.time()
+                        texts = [p["title"] + "\n\n" + p["text"] for p in st["parts"]]
+                        chunks = []
+                        for t in texts:
+                            chunks.extend(deepdive.voice_chunks(t, 1500))
+                        oggs = []
+                        for c in chunks:
+                            p = make_voice(c, limit=len(c) + 20)
+                            if p:
+                                oggs.append(p)
+                        out["voice_chunks"] = len(chunks)
+                        out["voice_files"] = len(oggs)
+                        out["voice_seconds"] = round(time.time() - tv, 1)
+                        joined = concat_audio(oggs)
+                        out["joined_bytes"] = os.path.getsize(joined) if joined else 0
+                        out["joined_ok"] = bool(joined) and os.path.getsize(joined) <= 45 * 1048576
+                    DEEP_JOB.update({"state": "done", "result": out})
+                except Exception as e:
+                    DEEP_JOB.update({"state": "error", "err": repr(e)[:300]})
+            DEEP_JOB.clear()
+            threading.Thread(target=_run, daemon=True).start()
+            return jsonify({"started": True, "q": q, "voice": voice})
+        return jsonify({k: v for k, v in DEEP_JOB.items() if k != "t0"})
     if demo == "samjhao":
         q = request.args.get("q") or "दो सौ चौरासी को चार से भाग दो"
         try:

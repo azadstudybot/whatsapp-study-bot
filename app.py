@@ -1142,6 +1142,26 @@ _sessions = {}
 _last_reply = {}
 _tg_seen = OrderedDict()
 DIL_STATE = {}
+TONE_STATE = {}
+TONE_WORDS = {
+    "romantic": ("रोमांटिक", "रोमैंटिक", "प्यार से बात", "दिल से बात", "दिल से बोल", "जान कह", "romantic"),
+    "fun": ("मज़ाक", "मजाक", "मज़ेदार", "मजेदार", "हंसाओ", "फनी", "fun", "मज़े", "मजे", "टाइम पास"),
+    "teach": ("पढ़ाओ", "पढ़ाना", "सिखाओ", "टीचर की तरह", "teacher", "पढ़ाने का अंदाज"),
+    "normal": ("सामान्य अंदाज", "नॉर्मल", "normal", "पढ़ाई मोड"),
+}
+TONE_PROMPT = {
+    "romantic": "\n\nअंदाज़: प्यार और अपनेपन से बात कीजिए, जैसे कोई बहुत अपना धीरे से बोलता हो - 'जान' कहकर, नरमी से, दो से चार छोटे वाक्य। इज़्ज़त बनी रहे: शरीर या यौन की कोई बात नहीं, कब्ज़े की बात नहीं, मिलने का वादा नहीं।",
+    "fun": "\n\nअंदाज़: हल्का-फुल्का और मज़ेदार - छोटी मज़ाकिया बात या मज़ेदार उदाहरण, पर उसकी कमज़ोरी, शक्ल, परिवार या दिव्यांगता पर मज़ाक कभी नहीं। जवाब छोटा रखिए।",
+    "teach": "\n\nअंदाज़: एक अच्छे शिक्षक की तरह - पहले सरल परिभाषा, फिर छोटा उदाहरण, फिर एक-दो ज़रूरी बिंदु। धैर्य से, बिना डाँट। जवाब पूरा पर साफ़ रखिए।",
+}
+
+
+def tone_of(text):
+    low = (text or "").lower()
+    for name, words in TONE_WORDS.items():
+        if any(w in low for w in words):
+            return name
+    return None
 DIL_HISTORY_MAX = 8
 
 
@@ -2780,6 +2800,9 @@ def tg_handle(update):
             _ca_save()
         text = (msg.get("text") or "").strip()
         low = text.lower()
+        _tn = tone_of(text)
+        if _tn:
+            TONE_STATE[chat_id] = _tn
 
         if low.startswith("/start") or low == "start":
             with _lock:
@@ -3466,7 +3489,8 @@ def tg_handle(update):
                     return
             except Exception as e:
                 print("web answer error", repr(e)[:200], flush=True)
-        raw = ask_gemini(prompt, history, media, mime, system=TG_SYSTEM, lite=True)
+        _tone = TONE_STATE.get(chat_id, "")
+        raw = ask_gemini(prompt, history, media, mime, system=TG_SYSTEM + TONE_PROMPT.get(_tone, ""), lite=True)
         reply, fid, filename = make_reply(raw)
         if live and kb_hits and reply and any(w in reply[:300] for w in ("किताब में नहीं मिला", "अंशों में नहीं", "अंशों में इसका", "अंशों में इस सवाल")):
             try:

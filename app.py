@@ -3292,7 +3292,7 @@ def tg_handle(update):
                 res = live.answer([c for c, _ in _clients()], LIVE_MODELS, kb_query)
                 if res.get("ok"):
                     body = live.format_reply(res)
-            print("live reply", res.get("ok"), res.get("model"), flush=True)
+                    print("live reply", res.get("ok"), res.get("model"), flush=True)
                     tg_send_text(chat_id, body)
                     tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
                     vp = make_voice(body)

@@ -1399,8 +1399,10 @@ def tg_send_voice(chat_id, ogg_path):
 def dil_state(chat_id):
     st = DIL_STATE.get(chat_id)
     if not st:
-        st = {"on": False, "history": []}
+        st = {"on": False, "history": [], "day": {"date": "", "notes": []}}
         DIL_STATE[chat_id] = st
+    if "day" not in st:
+        st["day"] = {"date": "", "notes": []}
     return st
 
 
@@ -1409,7 +1411,10 @@ def dil_reply(chat_id, text):
     st = dil_state(chat_id)
     tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
     try:
-        body = dil.answer(text, st["history"], ask=ask_gemini)
+        today = _ist_now().strftime("%d-%m-%Y")
+        if st.get("day", {}).get("date") != today:
+            st["day"] = {"date": today, "notes": []}
+        body = dil.answer(text, st["history"], ask=ask_gemini, notes=st["day"].get("notes"))
     except Exception as e:
         print("dil error", repr(e)[:200], flush=True)
         body = ""
@@ -1418,9 +1423,14 @@ def dil_reply(chat_id, text):
         return
     tg_send_text(chat_id, body)
     tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
-    vp = make_voice(body, limit=900)
+    vp = make_voice(body, limit=900, voice=VOICE_DIL)
     if vp:
         tg_send_voice(chat_id, vp)
+    note = re.sub(r"\s+", " ", (text or "").strip())[:110]
+    if note:
+        ns = st["day"].setdefault("notes", [])
+        ns.append(note)
+        del ns[:-8]
     with _lock:
         st["history"].append({"role": "user", "text": text[:1000]})
         st["history"].append({"role": "model", "text": body[:2000]})

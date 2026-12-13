@@ -1106,11 +1106,11 @@ HELP = """कैसे इस्तेमाल करें:
 18ख. /deepdive विषय - उस विषय का पूरा डीप डाइव: 8 से 10 भाग, हर भाग शीर्षक के साथ, सरल हिंदी में, कुछ भी छोटा नहीं। आपकी किताबों में मिले तो स्रोत भी। /deepvoice - पूरा एक आवाज़ में, /deepvoice 3 - सिर्फ़ तीसरा भाग, /deepword - Word फ़ाइल।
     गणित का सवाल सीधे भी पूछ सकते हैं, जैसे "500 का 20 प्रतिशत कितना है" - बॉट खुद समझ लेगा।
 14. बॉट आपका अपना DSSSB आवेदन (पोस्ट 810/26) नहीं छुएगा। पोर्टल का काम सिर्फ़ तब, जब आप कहें।
-15. पोर्टल पर लॉगिन और खाने भरना: /login dsssb, फिर /otp 123456, फिर /pages, फिर /fill 3। बॉट खाने भरकर सूची दिखाता है। सबमिट कभी नहीं करता - सबमिट आप खुद करेंगे।
+15. पोर्टल पर लॉगिन और खाने भरना: /login dsssb, फिर /otp 123456, फिर /pages, फिर /fill 3। बॉट हर भरा खाना दिखाता है और पूछता है जमा कर दूँ? - आपके हाँ कहने पर ही जमा करता है। हाँ न कहें तो कुछ जमा नहीं होता, और पुरानी हाँ कभी नहीं चलती।
 16. फ़ोटो के साथ कैप्शन में लिखिए: pdf / 50 kb / 200x230 / print - फ़ोटो का PDF, साइज़ या प्रिंट वाला पेज बन जाएगा।
 17. /form - किसी भी फ़ॉर्म के लिए आपकी पूरी जानकारी एक-एक लाइन में।
     /form dsssb या /form ssc या /form rrb - उस पोर्टल के कदम और हर कदम पर चाहिए दस्तावेज़।
-   असली फ़ॉर्म में खाने भरना बॉट कर सकता है, पर सबमिट कभी नहीं। सबमिट आप खुद करेंगे।
+   असली फ़ॉर्म: बॉट खाने भरता है, पूरी सूची दिखाता है, और पूछता है जमा कर दूँ? आपके हाँ पर ही जमा होता है।
 
 सीधे कमांड:
 /start - शुरुआत
@@ -2691,11 +2691,12 @@ def portal_fill(chat_id, num):
                             continue
                     else:
                         el.fill(val)
-                    filled.append((lab or hay[:40], _mask(val)))
+                    filled.append((lab or hay[:40], val))
                 except Exception:
                     continue
             st["filled"] = filled
             st["await_yes"] = bool(filled)
+            st["yes_at"] = time.time()
             st["fill_url"] = pg.url
             _portal_save(chat_id, st)
             ctx.storage_state(path=auth)
@@ -2711,10 +2712,12 @@ def portal_fill(chat_id, num):
                 for u in unmatched:
                     lines.append("- " + u)
             lines.append("")
-            lines.append("सब ठीक लगे तो आप खुद पोर्टल पर जाकर सबमिट कीजिए। मैं सबमिट कभी नहीं करता।")
+            lines.append("जमा कर दूँ?")
+            lines.append("")
+            lines.append("सब ठीक लगे तो हाँ लिखिए - तभी जमा करूँगा। हाँ नहीं लिखा तो कुछ जमा नहीं होगा।")
             tg_send_text(chat_id, "\n".join(lines))
             tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
-            vp = make_voice("फ़ॉर्म के %d खाने भर दिए। जो नहीं भर पाया वह सूची में है। सब ठीक हो तो आप खुद सबमिट कीजिए, मैं सबमिट नहीं करता।" % len(filled))
+            vp = make_voice("फ़ॉर्म के %d खाने भर दिए। जो नहीं भर पाया वह सूची में है। जमा कर दूँ? हाँ लिखिए तो जमा करूँगा, वरना कुछ नहीं होगा।" % len(filled))
             if vp:
                 tg_send_voice(chat_id, vp)
         except Exception as e:
@@ -2727,14 +2730,16 @@ def portal_fill(chat_id, num):
                 pass
 
 
-def portal_submit(chat_id):
-    tg_send_text(chat_id, "सबमिट मैं नहीं करता। सबमिट आप खुद पोर्टल पर कीजिए।")
-    return
+def portal_submit(chat_id, confirmed=False):
     st = _portal_load(chat_id)
     key = st.get("portal")
-    if not key or not st.get("await_yes"):
-        tg_send_text(chat_id, "सबमिट करने के लिए पहले कोई फ़ॉर्म भरा होना चाहिए और आपका हाँ चाहिए।")
+    fresh = bool(st.get("await_yes")) and (time.time() - float(st.get("yes_at") or 0) <= 600)
+    if not confirmed or not key or not fresh:
+        tg_send_text(chat_id, "कुछ जमा नहीं किया। पहले /fill से फ़ॉर्म भरिए, सूची दिखूँगा, फिर हाँ लिखिए।")
         return
+    st["await_yes"] = False
+    st["yes_at"] = 0
+    _portal_save(chat_id, st)
     p = PORTALS[key]
     auth = os.path.join(_portal_dir(chat_id), "auth.json")
     from playwright.sync_api import sync_playwright
@@ -3372,6 +3377,26 @@ def tg_handle(update):
             finally:
                 VIDEO_LOCK.release()
             return
+        if not text.startswith("/"):
+            _ps = _portal_load(chat_id)
+            if _ps.get("await_yes"):
+                _fresh = (time.time() - float(_ps.get("yes_at") or 0) <= 600)
+                _yn = low.strip(" ।.!?")
+                if not _fresh:
+                    _ps["await_yes"] = False
+                    _portal_save(chat_id, _ps)
+                    tg_send_text(chat_id, "जमा करने का सवाल पुराना हो गया, इसलिए कुछ जमा नहीं हुआ। फिर से /fill कीजिए।")
+                elif _yn in ("हाँ", "हां", "हा", "haan", "ha", "yes", "ok", "ठीक है", "जमा कर दो", "जमा कर दीजिए", "जमा करो", "सबमिट कर दो"):
+                    portal_submit(chat_id, confirmed=True)
+                    return
+                elif _yn in ("नहीं", "नही", "ना", "न", "nahi", "no", "मत करो", "मत करना", "रुको", "बंद"):
+                    _ps["await_yes"] = False
+                    _portal_save(chat_id, _ps)
+                    tg_send_text(chat_id, "ठीक है, कुछ जमा नहीं किया। जब चाहें खुद सबमिट कर सकते हैं।")
+                    return
+                else:
+                    _ps["await_yes"] = False
+                    _portal_save(chat_id, _ps)
         if low.startswith("/login") or low.startswith("/otp") or low.startswith("/pages") or low.startswith("/fill") or low.startswith("/logout"):
             if not PORTAL_LOCK.acquire(blocking=False):
                 tg_send_text(chat_id, "पोर्टल का एक काम पहले से चल रहा है। उसके खत्म होने का इंतज़ार कीजिए।")
@@ -3404,7 +3429,11 @@ def tg_handle(update):
                 PORTAL_LOCK.release()
             return
         if low.startswith("/submit"):
-            tg_send_text(chat_id, "सबमिट मैं नहीं करता। किसी भी सरकारी पोर्टल पर सबमिट का बटन मैं कभी नहीं दबाता। भरने के बाद सूची आपको दिखा दूँगा, सबमिट आप खुद कीजिए।")
+            _ps = _portal_load(chat_id)
+            if _ps.get("await_yes") and (time.time() - float(_ps.get("yes_at") or 0) <= 600):
+                portal_submit(chat_id, confirmed=True)
+            else:
+                tg_send_text(chat_id, "कुछ जमा नहीं किया। पहले /fill से फ़ॉर्म भरिए, सूची दिखूँगा, फिर हाँ लिखिए।")
             return
         if low.startswith("/book") or low.startswith("/pdf") or low.startswith("/continue") or low.startswith("/aage"):
             if low.startswith("/continue") or low.startswith("/aage"):

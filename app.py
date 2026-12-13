@@ -3342,6 +3342,17 @@ def tg_handle(update):
             pass
 
 
+@app.route("/chk91e5eca75224f4cd", methods=["GET"])
+def chk_live():
+    q = request.args.get("q") or "आज दिल्ली में सोने का भाव"
+    try:
+        res = live.answer([c for c, _ in _clients()], LIVE_MODELS, q, want_news=True)
+    except Exception as e:
+        return jsonify({"ok": False, "error": repr(e)[:300]})
+    return jsonify({"ok": res.get("ok"), "model": res.get("model"), "found": res.get("found"),
+                    "text": (live.format_reply(res) or "")[:1600]})
+
+
 @app.route("/health", methods=["GET"])
 def health():
     kb_n = -1

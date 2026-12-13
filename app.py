@@ -605,7 +605,8 @@ MATHS_SYSTEM = """
 MATHS_CHECK = """नीचे एक शिक्षक का गणित का जवाब है, जो दृष्टिबाधित छात्र को दिया जाएगा।
 हर संख्या, हर जोड़, घटाव, गुणा, भाग और प्रतिशत दोबारा जाँचिए।
 अगर कोई गलती है तो पूरा जवाब ठीक करके उसी ढाँचे में फिर से लिखिए।
-अगर सब ठीक है तो जवाब बिलकुल वैसा ही लौटाइए, कुछ जोड़िए या घटाइए नहीं।
+सिर्फ़ जवाब लौटाइए। नमस्ते, जाँच की बात, अंग्रेज़ी, डॉलर का चिह्न, तारे - कुछ न जोड़िए।
+पहली पंक्ति "कदम 1." से शुरू हो और आखिरी पंक्ति "अंतिम उत्तर." से।
 
 जवाब:
 %s"""
@@ -2139,7 +2140,7 @@ def tg_handle(update):
             tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
             try:
                 res = maths.answer(q, ask=ask_gemini, system=MATHS_SYSTEM,
-                                   check_system=MATHS_CHECK, check_sys=MATHS_CHECK_SYS)
+                                   check_system=MATHS_CHECK, check_sys=MATHS_SYSTEM)
             except Exception as e:
                 print("maths error", repr(e)[:200], flush=True)
                 res = None
@@ -2655,7 +2656,7 @@ def tg_selftest(secret):
         q = request.args.get("q") or "500 का 20 प्रतिशत कितना है"
         try:
             res = maths.answer(q, ask=ask_gemini, system=MATHS_SYSTEM,
-                               check_system=MATHS_CHECK, check_sys=MATHS_CHECK_SYS)
+                               check_system=MATHS_CHECK, check_sys=MATHS_SYSTEM)
             if not res:
                 return jsonify({"q": q, "ok": False})
             body = maths_text(res["text"])

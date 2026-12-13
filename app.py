@@ -1275,6 +1275,74 @@ def link_answer(chat_id, url, q=None):
         del h[:-10]
 
 
+def link_page(url):
+    """पेज पढ़कर (शीर्षक, पाठ) लौटाइए।"""
+    title, body = "", ""
+    try:
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as p:
+            b = p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage",
+                                                      "--disable-gpu", "--no-zygote", "--single-process"])
+            try:
+                pg = b.new_page()
+                pg.goto(url, timeout=45000, wait_until="domcontentloaded")
+                if pg.query_selector("input[type=password]"):
+                    return ("", "LOGIN")
+                body = (pg.inner_text("body") or "")[:12000]
+                title = pg.title()
+            finally:
+                try:
+                    b.close()
+                except Exception:
+                    pass
+    except Exception as e:
+        print("link playwright error", repr(e)[:200], flush=True)
+    if len(body) < 200:
+        try:
+            rr = requests.get(url, headers={"User-Agent": "Mozilla/5.0 Chrome/121"}, timeout=20)
+            h = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", rr.text)
+            body = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", h)).strip()[:12000]
+        except Exception as e:
+            print("link fetch error", repr(e)[:200], flush=True)
+    return (title, body)
+
+
+def link_answer(chat_id, url, q=None):
+    """लिंक पढ़कर उसी के आधार पर जवाब।"""
+    if not re.match(r"^https?://", url, re.I):
+        url = "https://" + url
+    tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
+    title, body = link_page(url)
+    if body == "LOGIN":
+        tg_send_text(chat_id, "इस पेज पर लॉगिन माँगा जा रहा है। मैं लॉगिन नहीं करता, यहीं रोक रहा हूँ।")
+        return
+    if len(body) < 100:
+        tg_send_text(chat_id, "यह पेज नहीं खुल पाया या उसमें पढ़ने लायक पाठ नहीं मिला। लिंक जाँचकर फिर भेजिए।")
+        return
+    question = (q or "").strip() or "इस पेज की मुख्य बातें विस्तार से बताइए।"
+    prompt = ("नीचे एक वेब पेज का पाठ है। सिर्फ़ इसी पाठ के आधार पर जवाब दीजिए। किसी स्रोत, वेबसाइट या लिंक का नाम मत लिखिए - सिर्फ़ काम की बात, विस्तार से।\n\nपेज का शीर्षक: " + (title or "") + "\n\nसवाल: " + question + "\n\nपाठ:\n" + body)
+    try:
+        reply = ask_gemini(prompt, None, system=TG_SYSTEM, lite=True)
+    except Exception as e:
+        print("link answer error", repr(e)[:200], flush=True)
+        reply = ""
+    reply = clean_text(reply or "")
+    if not reply:
+        tg_send_text(chat_id, "पेज तो खुल गया पर जवाब नहीं बन पाया। थोड़ी देर बाद फिर भेजिए।")
+        return
+    tg_send_text(chat_id, reply)
+    tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
+    vp = make_voice(reply, limit=900)
+    if vp:
+        tg_send_voice(chat_id, vp)
+    with _lock:
+        _last_reply[chat_id] = reply
+        h = _sessions.setdefault(chat_id, [])
+        h.append({"role": "user", "text": ("लिंक: " + url)[:500]})
+        h.append({"role": "model", "text": reply[:4000]})
+        del h[:-10]
+
+
 def pdf_text(data):
     """PDF से टेक्स्ट निकालिए।"""
     try:
@@ -3408,6 +3476,20 @@ def tg_handle(update):
 
         if low.startswith("/pdfdeep") or low.startswith("/pdfdive"):
             pdf_deepdive(chat_id)
+            return
+        _url_m = re.search(r"https?://[^\s]+", text or "")
+        if _url_m and not msg.get("voice") and not msg.get("audio") and not (msg.get("document") or msg.get("photo")):
+            _u = _url_m.group(0)
+            _q = (text.replace(_u, "") or "").strip()
+            link_answer(chat_id, _u, _q)
+            return
+        if low.startswith("/open"):
+            rest = text[5:].strip()
+            if not rest:
+                tg_send_text(chat_id, "जिस पेज को पढ़ना है उसका लिंक भेजिए - जैसे https://example.com - साथ में सवाल भी लिख सकते हैं।")
+                return
+            bits = rest.split(maxsplit=1)
+            link_answer(chat_id, bits[0], bits[1] if len(bits) > 1 else None)
             return
         _url_m = re.search(r"https?://[^\s]+", text or "")
         if _url_m and not msg.get("voice") and not msg.get("audio") and not (msg.get("document") or msg.get("photo")):

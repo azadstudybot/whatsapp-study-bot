@@ -1101,6 +1101,7 @@ HELP = """कैसे इस्तेमाल करें:
 13क. /kitab सवाल - आपकी अपनी किताबों और नोट्स (DSSSB, SSC MTS, चारों यूनिवर्सिटी पेपर) में खोजकर बताया जाएगा कि किस किताब और किस पेज या इकाई में है। सामान्य सवालों के जवाब भी पहले इन्हीं किताबों से आते हैं, और अंत में स्रोत लिखा आता है।
 18. /maths सवाल - गणित का सवाल। हर कदम अलग पंक्ति में, संख्याएँ अंकों में, गुणा-भाग शब्दों में, और जवाब आवाज़ में भी। /maths अकेला लिखने पर सूची आएगी।
 18ग. /seedha सवाल - सीधी बात, दोस्त की तरह: घुमाकर नहीं, हल्की मज़ाक के साथ, पर कोई गाली या अपमान नहीं। पढ़ाई का जवाब फिर भी पूरा सही।
+18ट. गाना बनाना - गाना बनाओ लिखिए, फिर गाना कैसा चाहिए वह बताइए। चाहें तो बोल भी लिखिए (बोल: ...)। बॉट गाना बनाकर भेजता है, बनने में कुछ मिनट लग सकते हैं, और भीड़ होने पर वह साफ़ बता देता है।
 18च. बोलने का लहजा - लड़की की तरह बात करो लिखने पर बॉट स्त्रीलिंग में बोलती है (मैं बताऊँगी, कर रही हूँ) और आवाज़ भी वैसी ही लेती है। लड़के की तरह बात करो लिखने पर पुल्लिंग में लौट आता है। दिल वाले मोड में लहजा अपने आप स्त्रीलिंग का रहता है।
 18घ. /dil - दिल से बात, अपनेपन के साथ: आज दिन कैसा रहा, मन कैसा है, हौसला। जवाब छोटा, गर्म और आवाज़ में भी। /dil बंद से मोड बंद। यह बॉट है, यह कभी नहीं कहेगा कि वह इंसान है या आपसे मिलने आएगा।
 18ङ. /aawaz - आवाज़ चुनिए। 1 पुरुष शिक्षक की गहरी आवाज़, 2 महिला शिक्षक की साफ़ आवाज़, 3 नरम जवान आवाज़ (दिल मोड के लिए)। जो आवाज़ चुनेंगे, वही हर आवाज़ वाले जवाब में चलेगी। /aawaz अकेला लिखने पर तीनों की सूची और अभी चालू आवाज़।
@@ -1463,6 +1464,150 @@ def dil_reply(chat_id, text):
         st["history"].append({"role": "model", "text": body[:2000]})
         del st["history"][:-2 * DIL_HISTORY_MAX]
         _last_reply[chat_id] = body
+
+
+# ---------------- गाना बनाना (ACE-Step v1.5, Hugging Face Space) ----------------
+HF_TOKEN = (os.environ.get("HF_TOKEN") or _secret_file("hf_token")).strip()
+ACE_SPACE = "ACE-Music/Ace-Step-v1.5"
+ACE_INFO_URL = "https://ace-music-ace-step-v1-5.hf.space/gradio_api/info"
+ACE_PARAMS = {"v": None}
+_song_lock = threading.Lock()
+SONG_MODE = {}
+
+
+def _ace_params():
+    if ACE_PARAMS["v"]:
+        return ACE_PARAMS["v"]
+    r = requests.get(ACE_INFO_URL, timeout=30)
+    d = r.json()
+    ps = d["named_endpoints"]["/generation_wrapper"]["parameters"]
+    ACE_PARAMS["v"] = [(p.get("parameter_name"), p.get("parameter_default")) for p in ps]
+    return ACE_PARAMS["v"]
+
+
+def _song_vals(desc, lyrics=None):
+    ps = _ace_params()
+    names = [n for n, _ in ps]
+    vals = [v for _, v in ps]
+    def setv(k, v):
+        if k in names:
+            vals[names.index(k)] = v
+    if lyrics:
+        setv("generation_mode", "custom")
+        setv("param_4", desc)
+        setv("param_5", lyrics)
+        setv("param_9", "hi")
+    else:
+        setv("generation_mode", "simple")
+        setv("simple_query_input", desc)
+        setv("simple_vocal_language", "hi")
+    setv("param_16", 1)
+    setv("param_10", 8)
+    setv("param_30", "mp3")
+    setv("param_32", False)
+    return vals
+
+
+def _song_err_msg(e):
+    t = (str(e) or "")[:400].lower()
+    if "quota" in t:
+        return "आज की मुफ़्त सीमा खत्म हो गई, इसलिए गाना अभी नहीं बन सकता। कल फिर भेजिए।"
+    if "queue" in t or "busy" in t or "waiting" in t:
+        return "अभी बहुत भीड़ है, गाना नहीं बन पाया। थोड़ी देर बाद फिर भेजिए।"
+    if "not initialized" in t:
+        return "गाना बनाने वाली सेवा अभी तैयार नहीं हुई। थोड़ी देर बाद फिर भेजिए।"
+    if "timeout" in t or "timed out" in t:
+        return "गाना बनाने में बहुत समय लग रहा है, इसलिए रोक दिया। थोड़ी देर बाद फिर भेजिए।"
+    return "गाना नहीं बन पाया। थोड़ी देर बाद फिर भेजिए।"
+
+
+def _song_send(chat_id, desc, lyrics=None):
+    if not HF_TOKEN:
+        tg_send_text(chat_id, "गाना बनाने का सेटअप अभी बाकी है। तैयार होते ही बता दूँगा।")
+        return
+    if not _song_lock.acquire(blocking=False):
+        tg_send_text(chat_id, "एक गाना पहले से बन रहा है। उसके खत्म होने का इंतज़ार कीजिए।")
+        return
+    tg_send_text(chat_id, "गाना बनाना शुरू किया। कुछ मिनट लग सकते हैं - तैयार होते ही भेज दूँगा।")
+
+    def work():
+        try:
+            from gradio_client import Client
+            vals = _song_vals(desc, lyrics)
+            c = Client(ACE_SPACE, hf_token=HF_TOKEN, verbose=False)
+            res = c.predict(*vals, api_name="/generation_wrapper")
+            path = ""
+            for v in res or []:
+                if isinstance(v, str) and v.lower().endswith((".mp3", ".wav", ".flac", ".ogg")):
+                    path = v
+                    break
+            if not path:
+                for v in res or []:
+                    if isinstance(v, dict) and str(v.get("path", "")).lower().endswith((".mp3", ".wav", ".flac", ".ogg")):
+                        path = v.get("path")
+                        break
+            if path and os.path.exists(path):
+                tg_send_document(chat_id, path, "gaana.mp3")
+                tg_send_text(chat_id, "गाना तैयार है - ऊपर भेज दिया।")
+            else:
+                tg_send_text(chat_id, "गाना बना पर फ़ाइल नहीं मिली। फिर से भेजिए।")
+        except Exception as e:
+            print("song error", repr(e)[:300], flush=True)
+            tg_send_text(chat_id, _song_err_msg(e))
+        finally:
+            try:
+                _song_lock.release()
+            except Exception:
+                pass
+
+    threading.Thread(target=work, daemon=True).start()
+
+
+def song_route(chat_id, text):
+    t = (text or "").strip()
+    if not t:
+        return False
+    low = t.lower()
+    if SONG_MODE.get(chat_id) and not t.startswith("/"):
+        SONG_MODE.pop(chat_id, None)
+        desc, lyr = t, None
+        for mark in ("बोल:", "बोल -", "lyrics:"):
+            if mark in t:
+                parts = t.split(mark, 1)
+                desc, lyr = parts[0].strip(), parts[1].strip()
+                break
+        _song_send(chat_id, desc or "एक सुंदर हिंदी गीत", lyr)
+        return True
+    trig = None
+    for w in ("गाना बनाओ", "गाना बनाओगे", "गीत बनाओ", "गाना चाहिए", "song बनाओ", "make a song", "song banao"):
+        if w in low:
+            trig = w
+            break
+    if not trig:
+        return False
+    rest = t
+    idx = rest.lower().find(trig)
+    if idx >= 0:
+        rest = rest[:idx] + rest[idx + len(trig):]
+    rest = rest.strip(" :,-")
+    if not rest:
+        SONG_MODE[chat_id] = True
+        msg = ("ठीक है। गाना कैसा चाहिए, लिखिए - जैसे कोई भाव, मौसम, या कहानी। चाहें तो बोल भी लिखिए, जैसे: बोल: पहली पंक्ति ...। "
+               "फिर मैं गाना बनाकर भेज दूँगा।")
+        tg_send_text(chat_id, msg)
+        tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
+        vp = make_voice(msg, limit=300)
+        if vp:
+            tg_send_voice(chat_id, vp)
+        return True
+    desc, lyr = rest, None
+    for mark in ("बोल:", "बोल -", "lyrics:"):
+        if mark in rest:
+            parts = rest.split(mark, 1)
+            desc, lyr = parts[0].strip(), parts[1].strip()
+            break
+    _song_send(chat_id, desc or "एक सुंदर हिंदी गीत", lyr)
+    return True
 
 
 # ---------------- बोलने का लहजा (लड़का / लड़की) ----------------
@@ -3200,6 +3345,8 @@ def tg_handle(update):
             _ca_save()
         text = (msg.get("text") or "").strip()
         low = text.lower()
+        if song_route(chat_id, text):
+            return
         _gt = (text or "").strip()
         if _gt:
             _gl = _gt.lower()

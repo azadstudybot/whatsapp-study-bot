@@ -1534,7 +1534,11 @@ def _song_send(chat_id, desc, lyrics=None):
         try:
             from gradio_client import Client
             vals = _song_vals(desc, lyrics)
-            c = Client(ACE_SPACE, hf_token=HF_TOKEN, verbose=False)
+            os.environ["HF_TOKEN"] = HF_TOKEN
+            try:
+                c = Client(ACE_SPACE, token=HF_TOKEN, verbose=False)
+            except TypeError:
+                c = Client(ACE_SPACE, verbose=False)
             res = c.predict(*vals, api_name="/generation_wrapper")
             path = ""
             for v in res or []:

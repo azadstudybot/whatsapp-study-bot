@@ -145,6 +145,16 @@ EXPAND_HI = {
     "अधिकारों": ["rights"], "कर्तव्य": ["duties"], "नागरिक": ["citizen"], "लोक": ["public"],
     "सेवा": ["service"], "कर्मचारी": ["civil", "servant"], "नौकरशाही": ["bureaucracy"],
     "दबाव": ["pressure"], "समूह": ["group"], "संघीय": ["federal"], "क्षेत्रीय": ["regional"],
+    "मौर्य": ["maurya"], "साम्राज्य": ["empire"], "राजवंश": ["dynasty"], "हड़प्पा": ["harappan"],
+    "सिंधु": ["indus"], "वैदिक": ["vedic"], "बौद्ध": ["buddhist"], "जैन": ["jain"],
+    "गुप्त": ["gupta"], "सल्तनत": ["sultanate"], "अकबर": ["akbar"], "मराठा": ["maratha"],
+    "औपनिवेशिक": ["colonial"], "जमींदार": ["zamindar"], "किसान": ["peasant"], "विद्रोह": ["revolt"],
+    "सभा": ["assembly"], "संगम": ["sangam"], "अशोक": ["ashoka"], "कनिष्क": ["kanishka"],
+    "हिमालय": ["himalaya"], "पठार": ["plateau"], "मैदान": ["plain"], "तट": ["coast"],
+    "वर्षा": ["rainfall"], "सागर": ["ocean"], "द्वीप": ["island"], "खनिज": ["mineral"],
+    "लोहा": ["iron"], "कोयला": ["coal"], "पेट्रोलियम": ["petroleum"], "वनस्पति": ["vegetation"],
+    "प्रवास": ["migration"], "नगरीकरण": ["urbanisation"], "ग्रामीण": ["rural"], "गरीब": ["poor"],
+    "व्यवसाय": ["occupation"], "मुद्रा": ["currency"], "साख": ["credit"], "सहकारी": ["cooperative"],
 }
 
 

@@ -2761,6 +2761,13 @@ def portal_fill(chat_id, num):
             if not filled:
                 tg_send_text(chat_id, "इस पेज पर मुझे अपनी जानकारी वाले खाने नहीं मिले। यह पेज शायद पहला कदम नहीं है।")
                 return
+            _fpdf = os.path.join(_portal_dir(chat_id), "filled_form.pdf")
+            _pdf_ok = False
+            try:
+                pg.pdf(path=_fpdf, format="A4", print_background=False)
+                _pdf_ok = os.path.exists(_fpdf) and os.path.getsize(_fpdf) > 1000
+            except Exception as e:
+                print("filled pdf error", repr(e)[:200], flush=True)
             lines = ["%s - भरे गए खाने:" % title]
             for lab, val in filled:
                 lines.append("%s - %s" % (lab, val))
@@ -2773,9 +2780,20 @@ def portal_fill(chat_id, num):
             lines.append("जमा कर दूँ?")
             lines.append("")
             lines.append("सब ठीक लगे तो हाँ लिखिए - तभी जमा करूँगा। हाँ नहीं लिखा तो कुछ जमा नहीं होगा।")
+            lines.append("")
+            lines.append("पूरा फ़ॉर्म PDF में और आवाज़ में भी भेज रहा हूँ - सुनकर हर खाना जाँच लीजिए।")
             tg_send_text(chat_id, "\n".join(lines))
             tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
-            vp = make_voice("फ़ॉर्म के %d खाने भर दिए। जो नहीं भर पाया वह सूची में है। जमा कर दूँ? हाँ लिखिए तो जमा करूँगा, वरना कुछ नहीं होगा।" % len(filled))
+            if _pdf_ok:
+                try:
+                    tg_send_document(chat_id, _fpdf, "bhara_hua_form.pdf")
+                except Exception as e:
+                    print("filled pdf send error", repr(e)[:200], flush=True)
+            _speak = ("%s में भरे खाने। " % title) + "। ".join("%s - %s" % (l, v) for l, v in filled)
+            if unmatched:
+                _speak = _speak + "। जो खाने नहीं भर पाया: " + "। ".join(unmatched[:8])
+            _speak = _speak + "। जमा कर दूँ? हाँ लिखिए तो जमा करूँगा, वरना कुछ नहीं होगा।"
+            vp = make_voice(_speak, limit=1200)
             if vp:
                 tg_send_voice(chat_id, vp)
         except Exception as e:
@@ -2818,6 +2836,13 @@ def portal_submit(chat_id, confirmed=False):
             if "errorpage" in low_url or "system administrator" in body:
                 tg_send_text(chat_id, "पोर्टल ने सबमिट पर त्रुटि दिखाई। आवेदन जमा नहीं हुआ लगता है।")
                 return
+            ack_pdf = os.path.join(_portal_dir(chat_id), "ack.pdf")
+            _ack_ok = False
+            try:
+                pg.pdf(path=ack_pdf, format="A4", print_background=False)
+                _ack_ok = os.path.exists(ack_pdf) and os.path.getsize(ack_pdf) > 1000
+            except Exception as e:
+                print("ack pdf error", repr(e)[:200], flush=True)
             shot = os.path.join(_portal_dir(chat_id), "after_submit.png")
             try:
                 pg.screenshot(path=shot, full_page=True)
@@ -2825,7 +2850,12 @@ def portal_submit(chat_id, confirmed=False):
                 shot = None
             st["await_yes"] = False
             _portal_save(chat_id, st)
-            tg_send_text(chat_id, "सबमिट कर दिया। जो पेज आया उसका स्क्रीनशॉट भेज रहा हूँ - जाँच लीजिए।")
+            tg_send_text(chat_id, "सबमिट कर दिया। पोर्टल ने जो पेज दिया, उसकी PDF और स्क्रीनशॉट भेज रहा हूँ - जाँच लीजिए।")
+            if _ack_ok:
+                try:
+                    tg_send_document(chat_id, ack_pdf, "portal_acknowledgement.pdf")
+                except Exception as e:
+                    print("ack pdf send error", repr(e)[:200], flush=True)
             if shot and os.path.exists(shot):
                 try:
                     with open(shot, "rb") as f:

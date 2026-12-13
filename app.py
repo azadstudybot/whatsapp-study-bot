@@ -23,6 +23,12 @@ from docx.shared import Pt
 
 import maths
 
+try:
+    import kb as study_kb
+except Exception as _kb_err:  # index missing: bot still works, just without his books
+    study_kb = None
+    print("kb import failed", repr(_kb_err)[:200], flush=True)
+
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 19 * 1024 * 1024
 
@@ -50,6 +56,52 @@ SYSTEM_INSTRUCTION = """
 6. जब उपयोगकर्ता Word फ़ाइल माँगे, तो जवाब की पहली पंक्ति में सिर्फ़ [DOCX: शीर्षक] लिखें, और उसके नीचे पूरा पाठ दें।
 अगर कोई आवाज़ की फ़ाइल या फ़ोटो या PDF मिले तो उसकी सामग्री के आधार पर जवाब दें।
 """
+
+KB_NOTE = """
+नीचे आज़ाद की अपनी किताबों और नोट्स से मिले अंश दिए गए हैं। इन अंशों में जो जानकारी सवाल से जुड़ती है उसी से जवाब बनाइए, आसान हिंदी में, और अंशों को जोड़कर पूरा जवाब दीजिए।
+जवाब के अंत में अलग पंक्ति में "स्रोत:" लिखकर बताइए कि कौन सी किताब (या इकाई) और कौन सा पेज।
+किताब में नहीं मिला - यह सिर्फ़ तब लिखिए जब दिए गए अंशों में सवाल की कोई भी बात न हो। उस हालत में सामान्य जानकारी से छोटा जवाब देकर बता दीजिए कि वह किताब से नहीं है।
+"""
+
+
+def kb_lookup(query):
+    """Top passages from his own books and notes for this question."""
+    if not study_kb or not query or len(query.strip()) < 4:
+        return []
+    try:
+        return study_kb.search(query, 6)
+    except Exception as e:
+        print("kb search error", repr(e)[:200], flush=True)
+        return []
+
+
+def kb_prompt(text, query=None):
+    """Return (prompt, hits) with his own material in front of the question."""
+    hits = kb_lookup(query or text)
+    block = study_kb.context_block(hits, 5200) if hits else ""
+    if not block:
+        return text, []
+    return (KB_NOTE + "\nअंश:\n" + block + "\n\nसवाल: " + text), hits
+
+
+def kitab_help():
+    """Short list of what is indexed, for /kitab with no question."""
+    if not study_kb:
+        return "किताबों का ज्ञान-कोष अभी लोड नहीं है।"
+    try:
+        st = study_kb.stats()
+    except Exception as e:
+        print("kb stats error", repr(e)[:200], flush=True)
+        return "किताबों का ज्ञान-कोष अभी नहीं खुल पाया।"
+    lines = ["आपकी किताबें और नोट्स:"]
+    for b in st.get("books") or []:
+        lines.append("- " + b)
+    for paper in sorted(st.get("notes") or {}):
+        lines.append("- " + paper + " (इकाई 1 से 8)")
+    lines.append("कुल %d हिस्से।" % int(st.get("chunks") or 0))
+    lines.append("खोजने के लिए ऐसे लिखिए: /kitab लोक प्रशासन का अर्थ")
+    return "\n".join(lines)
+
 
 DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 HINDI_FONT = "Nirmala UI"
@@ -553,8 +605,7 @@ MATHS_SYSTEM = """
 MATHS_CHECK = """नीचे एक शिक्षक का गणित का जवाब है, जो दृष्टिबाधित छात्र को दिया जाएगा।
 हर संख्या, हर जोड़, घटाव, गुणा, भाग और प्रतिशत दोबारा जाँचिए।
 अगर कोई गलती है तो पूरा जवाब ठीक करके उसी ढाँचे में फिर से लिखिए।
-सिर्फ़ जवाब लौटाइए। नमस्ते, जाँच की बात, अंग्रेज़ी, डॉलर का चिह्न, तारे - कुछ न जोड़िए।
-पहली पंक्ति "कदम 1." से शुरू हो और आखिरी पंक्ति "अंतिम उत्तर." से।
+अगर सब ठीक है तो जवाब बिलकुल वैसा ही लौटाइए, कुछ जोड़िए या घटाइए नहीं।
 
 जवाब:
 %s"""
@@ -580,6 +631,7 @@ WELCOME = """नमस्ते आज़ाद! मैं आपका स्�
 /form - फ़ॉर्म के लिए आपकी जानकारी
 /quiz - अभ्यास के 5 सवाल
 /notes विषय - नोट्स की Word फ़ाइल
+/kitab सवाल - आपकी अपनी किताबों और नोट्स में खोज
 /jobs - ताज़ा सरकारी भर्तियाँ
 /open लिंक - पेज पढ़कर जवाब
 /pdf विषय - छोटा PDF
@@ -611,6 +663,7 @@ HELP = """कैसे इस्तेमाल करें:
 11. /open लिंक - कोई सार्वजनिक पेज खोलकर उसका जवाब हिंदी में। लॉगिन वाले पेज नहीं खोलता।
 12. /pdf विषय - छोटा PDF। /book विषय 100 - बड़ी किताब PDF में, भाग-भाग करके। /continue - अधूरी किताब आगे बढ़ाइए।
 13. /samjhao सवाल - शिक्षक की तरह कदम-दर-कदम समझाया जाएगा, पूरे शब्दों में, आवाज़ में भी।
+13क. /kitab सवाल - आपकी अपनी किताबों और नोट्स (DSSSB, SSC MTS, चारों यूनिवर्सिटी पेपर) में खोजकर बताया जाएगा कि किस किताब और किस पेज या इकाई में है। सामान्य सवालों के जवाब भी पहले इन्हीं किताबों से आते हैं, और अंत में स्रोत लिखा आता है।
 18. /maths सवाल - गणित का सवाल। हर कदम अलग पंक्ति में, संख्याएँ अंकों में, गुणा-भाग शब्दों में, और जवाब आवाज़ में भी। /maths अकेला लिखने पर सूची आएगी।
     गणित का सवाल सीधे भी पूछ सकते हैं, जैसे "500 का 20 प्रतिशत कितना है" - बॉट खुद समझ लेगा।
 14. बॉट आपका अपना DSSSB आवेदन (पोस्ट 810/26) नहीं छुएगा। पोर्टल का काम सिर्फ़ तब, जब आप कहें।
@@ -2086,7 +2139,7 @@ def tg_handle(update):
             tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
             try:
                 res = maths.answer(q, ask=ask_gemini, system=MATHS_SYSTEM,
-                                   check_system=MATHS_CHECK, check_sys=MATHS_SYSTEM)
+                                   check_system=MATHS_CHECK, check_sys=MATHS_CHECK_SYS)
             except Exception as e:
                 print("maths error", repr(e)[:200], flush=True)
                 res = None
@@ -2413,6 +2466,24 @@ def tg_handle(update):
             tg_send_text(chat_id, "कुछ लिखिए या आवाज़ भेजिए, मैं जवाब दूँगा।")
             return
 
+        if low.startswith("/kitab") or low.startswith("/khoj") or text.startswith("किताब में खोज"):
+            q = re.sub(r"^(/kitab|/khoj|किताब में खोज)", "", text, flags=re.I).strip(" :,-")
+            if not q:
+                tg_send_text(chat_id, kitab_help())
+                return
+            tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
+            hits = kb_lookup(q)
+            if not hits:
+                tg_send_text(chat_id, "आपकी किताबों और नोट्स में यह नहीं मिला। दूसरे शब्दों में फिर भेजिए, या /kitab से देखिए कि क्या-क्या मौजूद है।")
+                return
+            lines = ["आपकी अपनी सामग्री में यह मिला:"]
+            for i, h in enumerate(hits, 1):
+                snippet = re.sub(r"\s+", " ", h.get("text") or "").strip()[:230]
+                lines.append("%d. %s\n%s" % (i, study_kb.label(h), snippet))
+            lines.append("पूरा जवाब चाहिए तो वही सवाल बिना /kitab के भेजिए।")
+            tg_send_text(chat_id, "\n\n".join(lines))
+            return
+
         tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
         quick = None
         try:
@@ -2434,9 +2505,21 @@ def tg_handle(update):
                 h.append({"role": "model", "text": body[:4000]})
                 del h[:-10]
             return
+        tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
         with _lock:
             history = list(_sessions.get(chat_id, []))
-        raw = ask_gemini(text, history, media, mime, system=TG_SYSTEM)
+        kb_query = text
+        if media and mime and mime.startswith("audio"):
+            try:
+                heard = ask_gemini("इस आवाज़ में जो सवाल पूछा गया है उसे हिंदी में लिखिए। सिर्फ़ सवाल लिखिए, कुछ और नहीं।", None, media, mime,
+                                   system="आप सुनकर लिखने वाले टूल हैं। जो सुना है वही शब्द लिखिए।")
+                heard = clean_text(heard or "")
+                if len(heard) > 5:
+                    kb_query = heard[:400]
+            except Exception as e:
+                print("kb voice transcribe error", repr(e)[:200], flush=True)
+        prompt, kb_hits = kb_prompt(text, kb_query) if not (media and mime and not mime.startswith("audio")) else (text, [])
+        raw = ask_gemini(prompt, history, media, mime, system=TG_SYSTEM)
         reply, fid, filename = make_reply(raw)
         if not reply:
             reply = "माफ़ कीजिए, जवाब नहीं बन पाया। फिर से पूछिए।"
@@ -2572,7 +2655,7 @@ def tg_selftest(secret):
         q = request.args.get("q") or "500 का 20 प्रतिशत कितना है"
         try:
             res = maths.answer(q, ask=ask_gemini, system=MATHS_SYSTEM,
-                               check_system=MATHS_CHECK, check_sys=MATHS_SYSTEM)
+                               check_system=MATHS_CHECK, check_sys=MATHS_CHECK_SYS)
             if not res:
                 return jsonify({"q": q, "ok": False})
             body = maths_text(res["text"])
@@ -2719,7 +2802,8 @@ def tg_status(secret):
         "tts_model": TTS_MODEL,
         "chats": len(_sessions),
         "form": bool(FORM_TEXT),
-        "version": "tg-1",
+        "version": "tg-2",
+        "kb": (study_kb.stats() if study_kb else None),
     })
 
 

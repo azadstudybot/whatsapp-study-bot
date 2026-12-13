@@ -747,6 +747,7 @@ def seedha_answer(text):
 
 # ---------------- डीप डाइव (deep dive) ----------------
 DEEP_STATE = {}
+PDF_STATE = {}
 DEEP_RUNNING = set()
 DEEP_JOB = {}
 DEEP_PAUSE = 5
@@ -864,6 +865,61 @@ def deep_dive(chat_id, topic):
     tg_send_text(chat_id, ("डीप डाइव पूरा - %s\nकुल %d भाग, लगभग %d शब्द - आवाज़ में लगभग %d मिनट।%s\n\n"
                            "आवाज़ में सुनने के लिए: /deepvoice\nसिर्फ़ एक भाग: /deepvoice 3\n"
                            "Word फ़ाइल: /deepword") % (topic, len(parts), words, mins, tail))
+
+
+def pdf_deepdive(chat_id):
+    """भेजी गई PDF से पूरा डीप डाइव - भागों में।"""
+    st = PDF_STATE.get(chat_id)
+    if not st or not st.get("text"):
+        tg_send_text(chat_id, "पहले कोई PDF भेजिए, फिर /pdfdeep लिखिए - उसी PDF का पूरा डीप डाइव बनेगा।")
+        return
+    txt = st["text"]
+    topic = st.get("name") or "भेजी गई PDF"
+    block = txt[:30000]
+    try:
+        level = deepdive.level_hint(topic)
+    except Exception:
+        level = ""
+    tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
+    tg_send_text(chat_id, "इस PDF का डीप डाइव शुरू - पहले भागों की सूची बना रहा हूँ, कुछ मिनट लगेंगे।")
+    try:
+        titles = deepdive.plan(topic, deep_ask, block, level)
+    except Exception as e:
+        print("pdf deep plan error", repr(e)[:200], flush=True)
+        tg_send_text(chat_id, "भागों की सूची नहीं बन पाई। थोड़ी देर बाद फिर /pdfdeep लिखिए।")
+        return
+    n = len(titles)
+    tg_send_text(chat_id, "%d भाग बनेंगे:\n%s" % (n, "\n".join("%d. %s" % (i, t) for i, t in enumerate(titles, 1))))
+    parts = []
+    for i, title in enumerate(titles, 1):
+        if i > 1:
+            time.sleep(DEEP_PAUSE)
+        tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
+        body = ""
+        for attempt in (1, 2):
+            try:
+                body = deepdive.section(topic, title, i, n, titles, deep_ask, block, level)
+                break
+            except Exception as e:
+                print("pdf deep section error", i, attempt, repr(e)[:200], flush=True)
+                time.sleep(15 if attempt == 1 else 5)
+        if not body:
+            tg_send_text(chat_id, "भाग %d/%d - %s नहीं बन पाया।" % (i, n, title))
+            continue
+        parts.append({"title": title, "text": body})
+        tg_send_text(chat_id, "भाग %d/%d - %s\n\n%s" % (i, n, title, body))
+    if not parts:
+        tg_send_text(chat_id, "इस PDF का डीप डाइव नहीं बन पाया।")
+        return
+    full = ("डीप डाइव - %s\n\n" % topic) + "\n\n".join("%d. %s\n\n%s" % (i, p["title"], p["text"]) for i, p in enumerate(parts, 1))
+    DEEP_STATE[chat_id] = {"topic": topic, "parts": parts, "text": full, "at": time.time()}
+    try:
+        words = deepdive.word_count(full)
+    except Exception:
+        words = len(full.split())
+    mins = max(1, int(round(words / 140.0)))
+    tg_send_text(chat_id, ("डीप डाइव पूरा - कुल %d भाग, लगभग %d शब्द - आवाज़ में लगभग %d मिनट।\n\n"
+                           "आवाज़ में सुनने के लिए: /deepvoice\nWord फ़ाइल: /deepword") % (len(parts), words, mins))
 
 
 def concat_audio(paths):
@@ -1140,7 +1196,7 @@ def pdf_text(data):
         return ""
 
 
-def pdf_work(chat_id, data):
+def pdf_work(chat_id, data, name=None):
     """PDF से विस्तृत नोट्स और आवाज़ बनाइए।"""
     txt = pdf_text(data)
     if len(txt) < 200:
@@ -1148,6 +1204,7 @@ def pdf_work(chat_id, data):
                                "इसके बदले ये काम करेंगे: उसी फ़ाइल का टेक्स्ट वाला PDF भेजिए, या पन्नों की फ़ोटो भेजिए - उन्हें पढ़कर नोट्स और आवाज़ बना दूँगा।"))
         return
     txt = txt[:60000]
+    PDF_STATE[chat_id] = {"text": txt, "name": name, "at": time.time()}
     tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
     try:
         notes = ask_gemini(PDF_DEEP % txt, system=TG_SYSTEM, lite=True)
@@ -1167,6 +1224,7 @@ def pdf_work(chat_id, data):
         tg_send_voice(chat_id, vp)
     else:
         tg_send_text(chat_id, "आवाज़ नहीं बन पाई - आवाज़ सेवा की सीमा पूरी हो गई है।")
+    tg_send_text(chat_id, "इसी PDF का पूरा डीप डाइव चाहिए तो /pdfdeep लिखिए - भागों में बनेगा, कुछ मिनट लगेंगे।")
 
 
 def tg_download(file_id):
@@ -3230,7 +3288,7 @@ def tg_handle(update):
                 media = tg_download(doc.get("file_id"))
                 cap = (msg.get("caption") or "").strip()
                 if not cap or cap.lower().startswith("/pdf") or cap in ("audio", "आवाज़", "deep", "deepdive"):
-                    pdf_work(chat_id, media)
+                    pdf_work(chat_id, media, doc.get("file_name"))
                     return
                 mime = m
                 if not text:
@@ -3243,6 +3301,9 @@ def tg_handle(update):
             tg_send_text(chat_id, "कुछ लिखिए या आवाज़ भेजिए, मैं जवाब दूँगा।")
             return
 
+        if low.startswith("/pdfdeep") or low.startswith("/pdfdive"):
+            pdf_deepdive(chat_id)
+            return
         if low.startswith("/news") or low.startswith("/ca") or low.startswith("/currentaffairs"):
             tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
             txt = daily_ca()

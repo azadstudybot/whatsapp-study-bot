@@ -1410,6 +1410,40 @@ def make_voice(text, limit=700, engine=None, gemini_retries=0, voice=None):
     return out
 
 
+def tg_speak(chat_id, body, limit=900, max_parts=3):
+    """जवाब की आवाज़ - लंबा जवाब टुकड़ों में, ताकि बीच में न कटे।
+    एक टुकड़ा हो तो पहले अच्छी (Gemini) आवाज़, कई हों तो सादी gTTS।"""
+    try:
+        txt = " ".join((body or "").split())
+        if not txt:
+            return
+        parts = []
+        while txt and len(parts) < max_parts:
+            if len(txt) <= limit:
+                parts.append(txt)
+                txt = ""
+                break
+            cut = txt.rfind("।", 0, limit)
+            if cut < limit // 2:
+                cut = txt.rfind(" ", 0, limit)
+            if cut < limit // 2:
+                cut = limit - 1
+            parts.append(txt[:cut + 1].strip())
+            txt = txt[cut + 1:].strip()
+        engine = "gtts" if len(parts) > 1 else None
+        for part in parts:
+            vp = make_voice(part, limit=len(part) + 20, engine=engine)
+            if vp:
+                tg_send_voice(chat_id, vp)
+        if txt:
+            tg_send_text(chat_id, "जवाब का बाकी हिस्सा ऊपर टेक्स्ट में लिखा है।")
+    except Exception as e:
+        print("speak error", repr(e)[:200], flush=True)
+        vp = make_voice(body)
+        if vp:
+            tg_send_voice(chat_id, vp)
+
+
 def tg_send_voice(chat_id, ogg_path):
     try:
         with open(ogg_path, "rb") as f:
@@ -3717,9 +3751,7 @@ def tg_handle(update):
                 body = "ठीक है, " + when_txt + " पर याद दिला दूँगी: " + rem["text"]
                 tg_send_text(chat_id, body)
                 tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
-                vp = make_voice(body)
-                if vp:
-                    tg_send_voice(chat_id, vp)
+                tg_speak(chat_id, body)
             else:
                 tg_send_text(chat_id, "समय साफ़ नहीं समझ आया। ऐसे कहिए: कल सुबह 8 बजे याद दिलाना पढ़ने के लिए")
             return
@@ -3926,9 +3958,7 @@ def tg_handle(update):
                 print("live reply", res.get("ok"), res.get("model"), flush=True)
                 tg_send_text(chat_id, body)
                 tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
-                vp = make_voice(body)
-                if vp:
-                    tg_send_voice(chat_id, vp)
+                tg_speak(chat_id, body)
                 with _lock:
                     _last_reply[chat_id] = body
                     h = _sessions.setdefault(chat_id, [])
@@ -3975,9 +4005,7 @@ def tg_handle(update):
             reply = "माफ़ कीजिए, जवाब नहीं बन पाया। फिर से पूछिए।"
         tg_send_text(chat_id, reply)
         tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
-        vpath = make_voice(reply)
-        if vpath:
-            tg_send_voice(chat_id, vpath)
+        tg_speak(chat_id, reply)
         if fid:
             tg_send_document(chat_id, _files[fid][0], filename)
         with _lock:

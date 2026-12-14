@@ -86,7 +86,11 @@ def date_answer():
 
 CURRENT_AFFAIRS_WORDS = ["करेंट अफेयर्स", "करंट अफेयर्स", "current affairs", "समसामयिक",
                          "इस हफ्ते", "इस हफ़्ते", "इस महीने", "ताज़ा खबर", "ताजा खबर",
-                         "आज की खबर", "मुख्य खबर", "बड़ी खबर", "खबरें"]
+                         "आज की खबर", "मुख्य खबर", "बड़ी खबर", "खबरें", "ताज़ी खबरें",
+                         "taaza khabar", "taza khabar", "aaj ki khabar", "aaj ki khabren",
+                         "aaj ki news", "mukhya khabar", "badi khabar", "today news",
+                         "top news", "latest news", "news headlines", "headlines",
+                         "breaking news", "main headlines"]
 
 
 def is_current_affairs(text):
@@ -125,10 +129,11 @@ def _pub_dt(txt):
         return None
 
 
-def news_items(query, limit=10, max_age_days=None):
-    """Google News RSS से ताज़ा खबरें - नई पहले, पुरानी छाँटकर।"""
+def news_items(query, limit=10, max_age_days=None, lang="hi"):
+    """Google News RSS से ताज़ा खबरें - नई पहले, पुरानी छाँटकर।
+    lang="hi" हिंदी संस्करण, lang="en" अंग्रेज़ी संस्करण - अंग्रेज़ी और रोमन सवालों के लिए।"""
     url = ("https://news.google.com/rss/search?q=" + urllib.parse.quote(query) +
-           "&hl=hi&gl=IN&ceid=IN:hi")
+           "&hl=" + lang + "&gl=IN&ceid=IN:" + lang)
     try:
         r = requests.get(url, headers={"User-Agent": UA}, timeout=TIMEOUT)
         if r.status_code != 200:
@@ -231,6 +236,16 @@ def research(query, want_news=None):
             news = news[:12]
         else:
             news = news_items(query, limit=10, max_age_days=60)
+            if re.search(r"[A-Za-z]", query or ""):
+                _seen = set(x["title"][:60] for x in news)
+                for n in news_items(query, limit=6, max_age_days=60, lang="en"):
+                    k = n["title"][:60]
+                    if k in _seen:
+                        continue
+                    _seen.add(k)
+                    news.append(n)
+                news.sort(key=lambda x: (x.get("ts") or datetime.datetime.min), reverse=True)
+                news = news[:12]
     pages = wiki_pages(query, limit=2 if want_news else 3)
     out = {"news": news, "wiki": pages, "current": bool(want_news)}
     _CACHE[ck] = (time.time(), out)

@@ -12,6 +12,7 @@ Google Search grounding इस खाते के मुफ़्त स्त�
 
 import datetime
 import re
+import time
 import urllib.parse
 
 import requests
@@ -56,6 +57,31 @@ CURRENT_WORDS = [
     "भाव", "रेट", "दाम", "price", "rate", "मौसम", "weather", "आज क्या", "अभी क्या",
     "सोना", "चांदी", "पेट्रोल", "डीजल", "शेयर बाजार", "सेंसेक्स", "निफ्टी",
 ]
+
+
+CURRENT_WORDS += ["aaj", "aaj ka", "aaj ki", "abhi", "aaj kya", "khabar", "khabren",
+                  "taza khabar", "taaza khabar", "latest", "nayi vacancy", "nayi bharti",
+                  "kab aayegi", "kab aayenge", "rate kya", "price kya", "date kya hai",
+                  "is hafte", "is mahine", "naya notification"]
+
+DATE_WORDS = ["आज कौन सी तारीख", "आज कौन-सी तारीख", "आज की तारीख", "आज क्या तारीख",
+              "आज कौन सा दिन", "आज कौन-सा दिन", "आज क्या दिन", "आज का दिन", "आज दिन क्या",
+              "तारीख क्या है", "आज की डेट", "date kya", "aaj ki tareekh", "aaj kaun si tarikh",
+              "aaj kaun sa din", "aaj ka din"]
+
+DAYS_HI = ["सोमवार", "मंगलवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार", "रविवार"]
+
+
+def is_date_question(text):
+    low = (text or "").strip().lower()
+    if not low or len(low) > 40:
+        return False
+    return any(w in low for w in DATE_WORDS)
+
+
+def date_answer():
+    now = datetime.datetime.utcnow() + datetime.timedelta(hours=5, minutes=30)
+    return "आज %s, %d %s %d है।" % (DAYS_HI[now.weekday()], now.day, MONTHS_HI[now.month - 1], now.year)
 
 
 CURRENT_AFFAIRS_WORDS = ["करेंट अफेयर्स", "करंट अफेयर्स", "current affairs", "समसामयिक",
@@ -174,9 +200,16 @@ MONTHS_HI = ["जनवरी", "फरवरी", "मार्च", "अप्
              "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"]
 
 
+_CACHE = {}
+
+
 def research(query, want_news=None):
     if want_news is None:
         want_news = is_current_question(query)
+    ck = ((query or "").strip().lower(), bool(want_news))
+    hit = _CACHE.get(ck)
+    if hit and (time.time() - hit[0]) < 600:
+        return hit[1]
     news = []
     if want_news:
         if is_current_affairs(query):
@@ -199,7 +232,12 @@ def research(query, want_news=None):
         else:
             news = news_items(query, limit=10, max_age_days=60)
     pages = wiki_pages(query, limit=2 if want_news else 3)
-    return {"news": news, "wiki": pages, "current": bool(want_news)}
+    out = {"news": news, "wiki": pages, "current": bool(want_news)}
+    _CACHE[ck] = (time.time(), out)
+    if len(_CACHE) > 60:
+        for k in list(_CACHE)[:20]:
+            _CACHE.pop(k, None)
+    return out
 
 
 def _material(res):
@@ -226,6 +264,27 @@ def build_prompt(query, res, kb_block=None):
     chunks.append("सवाल: " + query)
     chunks.append("अब ऊपर दिए नियमों के हिसाब से विस्तृत जवाब लिखिए। किसी स्रोत का नाम मत लिखिए।")
     return "\n\n".join(chunks), sys_rule
+
+
+def _headline(t):
+    t = re.sub(r"\s+-\s+[^-]{2,45}$", "", t or "")
+    return (t or "").strip()
+
+
+def news_fallback(res):
+    items = (res or {}).get("news") or []
+    if not items:
+        return ""
+    lines = ["आज की मुख्य खबरें:"]
+    for n in items[:6]:
+        h = _headline(n.get("title", ""))
+        if h:
+            lines.append("- " + h)
+    if len(lines) < 2:
+        return ""
+    lines.append("")
+    lines.append("जाँच की तारीख: " + today_ist())
+    return "\n".join(lines)
 
 
 def strip_sources(text):
@@ -261,14 +320,18 @@ def answer(clients, models, query, kb_block=None, want_news=None):
             except Exception as e:
                 last = e
                 print("web answer fallback:", model, repr(e)[:160], flush=True)
-    return {"ok": False, "error": repr(last)[:200], "date": today_ist()}
+    return {"ok": False, "error": repr(last)[:200], "date": today_ist(),
+            "news": res.get("news") or [], "current": res.get("current")}
 
 
 def format_reply(res):
     """बॉट जो भेजेगा - सिर्फ़ काम की बात, कोई स्रोत नहीं।"""
     date = res.get("date") or today_ist()
     if not res.get("ok"):
-        return ("अभी जानकारी नहीं मिल पाई - मॉडल की सीमा पूरी हो गई है या इंटरनेट नहीं मिला। "
+        fb = news_fallback(res)
+        if fb:
+            return fb
+        return ("अभी ताज़ा जानकारी नहीं मिल पाई - इंटरनेट या मॉडल की सीमा का मामला लगता है। "
                 "थोड़ी देर बाद फिर पूछिए।")
     text = strip_sources(res.get("text") or "")
     if res.get("current") and ("जाँच की तारीख" not in text):

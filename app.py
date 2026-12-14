@@ -3915,22 +3915,32 @@ def tg_handle(update):
                     kb_query = heard[:400]
             except Exception as e:
                 print("kb voice transcribe error", repr(e)[:200], flush=True)
-        if not media and live and live.is_current_question(kb_query):
-            res = live.answer([c for c, _ in _clients()], LIVE_MODELS, kb_query, want_news=True)
-            body = live.format_reply(res)
-            print("live reply", res.get("ok"), res.get("model"), flush=True)
+        if not media and live and live.is_date_question(kb_query):
+            body = live.date_answer()
             tg_send_text(chat_id, body)
             tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
             vp = make_voice(body)
             if vp:
                 tg_send_voice(chat_id, vp)
-            with _lock:
-                _last_reply[chat_id] = body
-                h = _sessions.setdefault(chat_id, [])
-                h.append({"role": "user", "text": text[:2000]})
-                h.append({"role": "model", "text": body[:4000]})
-                del h[:-10]
             return
+        if not media and live and live.is_current_question(kb_query):
+            res = live.answer([c for c, _ in _clients()], LIVE_MODELS, kb_query, want_news=True)
+            if res.get("ok"):
+                body = live.format_reply(res)
+                print("live reply", res.get("ok"), res.get("model"), flush=True)
+                tg_send_text(chat_id, body)
+                tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
+                vp = make_voice(body)
+                if vp:
+                    tg_send_voice(chat_id, vp)
+                with _lock:
+                    _last_reply[chat_id] = body
+                    h = _sessions.setdefault(chat_id, [])
+                    h.append({"role": "user", "text": text[:2000]})
+                    h.append({"role": "model", "text": body[:4000]})
+                    del h[:-10]
+                return
+            print("live miss, falling back:", str(res.get("error"))[:120], flush=True)
         prompt, kb_hits = kb_prompt(text, kb_query) if not (media and mime and not mime.startswith("audio")) else (text, [])
         if not media and live and not kb_hits:
             try:

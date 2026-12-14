@@ -8,3 +8,4 @@ gTTS
 playwright
 pypdf
 Pillow
+edge-tts

@@ -1147,14 +1147,16 @@ DIL_STATE = {}
 TONE_STATE = {}
 TONE_WORDS = {
     "romantic": ("रोमांटिक", "रोमैंटिक", "रोमांटिक मोड", "प्यार से बात", "प्यार से बोल", "दिल से बात",
-                 "दिल से बोल", "जान कह", "romantic"),
+                 "दिल से बोल", "जान कह", "romantic", "सेक्सी", "सेक्सी अंदाज", "सेक्सी तरीके",
+                 "फ्लर्टी", "इंटीमेट", "मादक", "दिलकश", "जानू", "नरमी से बात", "धीमी आवाज़ में प्यार",
+                 "sexy", "sexy tarike", "flirty", "intimate", "pyar se baat", "dil se baat"),
     "fun": ("मज़ाक मोड", "मजाक मोड", "मज़ेदार मोड", "मजेदार मोड", "मज़ाक", "मजाक", "मज़ेदार", "मजेदार",
             "हंसाओ", "फनी", "fun", "मज़े", "मजे", "टाइम पास"),
     "teach": ("टीचर मोड", "शिक्षक मोड", "पढ़ाओ", "पढ़ाना", "सिखाओ", "टीचर की तरह", "teacher", "पढ़ाने का अंदाज"),
     "normal": ("सामान्य अंदाज", "नॉर्मल", "normal", "पढ़ाई मोड", "बंद करो", "बंद कर दो", "मोड बंद", "अब बंद"),
 }
 TONE_PROMPT = {
-    "romantic": "\n\nअंदाज़: प्यार और अपनेपन से बात कीजिए, जैसे कोई बहुत अपना धीरे से बोलता हो - 'जान' कहकर, नरमी से, दो से चार छोटे वाक्य। इज़्ज़त बनी रहे: शरीर या यौन की कोई बात नहीं, कब्ज़े की बात नहीं, मिलने का वादा नहीं।",
+    "romantic": "\n\nअंदाज़: बहुत अपनेपन, नरमी और हल्की शरारत से - जैसे कोई बहुत करीब बैठा धीरे-धीरे बोल रहा हो। छोटे-छोटे वाक्य, बीच में 'जान' या 'मेरे' जैसा प्यारा संबोधन, कभी मुस्कुराती हुई सी बात। जवाब दो से चार छोटी पंक्तियों में। सीमा: शरीर या यौन की साफ़ बात नहीं, कब्ज़े या मिलने का वादा नहीं, और उसकी दिव्यांगता, शक्ल या परिवार पर कभी नहीं।",
     "fun": "\n\nअंदाज़: हल्का-फुल्का और मज़ेदार - छोटी मज़ाकिया बात या मज़ेदार उदाहरण, पर उसकी कमज़ोरी, शक्ल, परिवार या दिव्यांगता पर मज़ाक कभी नहीं। जवाब छोटा रखिए।",
     "teach": "\n\nअंदाज़: एक अच्छे शिक्षक की तरह - पहले सरल परिभाषा, फिर छोटा उदाहरण, फिर एक-दो ज़रूरी बिंदु। धैर्य से, बिना डाँट। जवाब पूरा पर साफ़ रखिए।",
 }
@@ -1358,6 +1360,27 @@ def gtts_mp3(text):
         return None
 
 
+def edge_mp3(text, rate="+0%", pitch="+0Hz", voice="hi-IN-SwaraNeural"):
+    """मुफ़्त Microsoft edge आवाज़ - अच्छी हिंदी लड़की की आवाज़, कोई कुंजी नहीं, कोई सीमा नहीं।"""
+    try:
+        import asyncio
+        import edge_tts
+        fd, path = tempfile.mkstemp(suffix=".mp3")
+        os.close(fd)
+
+        async def _go():
+            await edge_tts.Communicate(text, voice, rate=rate, pitch=pitch).save(path)
+
+        asyncio.run(_go())
+        if os.path.getsize(path) > 800:
+            return path
+        _diag["edge_small"] = os.path.getsize(path)
+    except Exception as e:
+        _diag["edge_exc"] = repr(e)[:300]
+        print("edge tts error", repr(e)[:200], flush=True)
+    return None
+
+
 def to_ogg(src):
     try:
         fd, out = tempfile.mkstemp(suffix=".ogg")
@@ -1379,28 +1402,47 @@ def to_ogg(src):
 VOICE_LOG = []
 
 
-def make_voice(text, limit=700, engine=None, gemini_retries=0, voice=None):
-    """आवाज़ बनाइए। engine="gemini" तो सिर्फ़ Gemini की अच्छी आवाज़ (कुछ देर दोबारा कोशिश),
-    engine="gtts" तो सिर्फ़ gTTS; None तो पहले Gemini, न बने तो gTTS।"""
+def make_voice(text, limit=700, engine=None, gemini_retries=0, voice=None, mood=None):
+    """आवाज़ बनाइए। engine: "gemini" सिर्फ़ Gemini, "edge" सिर्फ़ edge, "gtts" सिर्फ़ gTTS।
+    None तो - प्यार वाले अंदाज़ में पहले नरम edge आवाज़, वरना पहले Gemini की अच्छी आवाज़।
+    Gemini की मुफ़्त सीमा 10/दिन है, इसलिए नरम अंदाज़ edge से हर बार मिलता है।"""
     clean = re.sub(r"\[[^\]]*\]", " ", text or "")
     clean = re.sub(r"[*#`_|<>{}~^\\]", " ", clean)
     clean = re.sub(r"https?://\S+", " ", clean)
     clean = re.sub(r"\s+", " ", clean).strip()[:limit]
     if not clean:
         return None
+    if mood is None:
+        _cid = _VOICE_CHAT.get()
+        mood = "romantic" if (_cid is not None and TONE_STATE.get(_cid) == "romantic") else "normal"
+    soft = (mood == "romantic")
+    if engine == "gtts":
+        order = ["gtts"]
+    elif engine == "gemini":
+        order = ["gemini"]
+    elif engine == "edge":
+        order = ["edge", "gtts"]
+    elif soft:
+        order = ["edge", "gemini", "gtts"]
+    else:
+        order = ["gemini", "edge", "gtts"]
     src = None
-    used = "gtts"
-    if engine in (None, "gemini"):
-        for attempt in range(gemini_retries + 1):
-            src = gemini_tts_wav(clean, voice or picked_voice())
-            if src:
-                used = "gemini"
-                break
-            if attempt < gemini_retries:
-                time.sleep(8)
-    if not src and engine in (None, "gtts"):
-        src = gtts_mp3(clean)
-        used = "gtts"
+    used = ""
+    for eng in order:
+        if eng == "edge":
+            src = edge_mp3(clean, rate="-10%" if soft else "+0%", pitch="-4Hz" if soft else "+0Hz")
+        elif eng == "gemini":
+            for attempt in range(gemini_retries + 1):
+                src = gemini_tts_wav(clean, voice or picked_voice())
+                if src:
+                    break
+                if attempt < gemini_retries:
+                    time.sleep(8)
+        else:
+            src = gtts_mp3(clean)
+        if src:
+            used = eng
+            break
     if not src:
         return None
     out = to_ogg(src)
@@ -1430,7 +1472,7 @@ def tg_speak(chat_id, body, limit=900, max_parts=3):
                 cut = limit - 1
             parts.append(txt[:cut + 1].strip())
             txt = txt[cut + 1:].strip()
-        engine = "gtts" if len(parts) > 1 else None
+        engine = "edge" if len(parts) > 1 else None
         for part in parts:
             vp = make_voice(part, limit=len(part) + 20, engine=engine)
             if vp:
@@ -1552,6 +1594,7 @@ VOICE_OPTIONS = [
 ]
 VOICE_DEFAULT = "Kore"
 VOICE_DIL = "Leda"
+VOICE_ROMANTIC = "Leda"
 VOICE_FILE = "/tmp/voice_choice.json"
 VOICE_PICK = {}
 _voice_lock = threading.Lock()
@@ -1598,6 +1641,8 @@ def picked_voice(chat_id=None):
     if chat_id is not None:
         pick = VOICE_PICK.get(str(chat_id))
         _fem = (gender_of(chat_id) == "f")
+        if TONE_STATE.get(chat_id) == "romantic":
+            return VOICE_ROMANTIC
         if pick:
             _nm = voice_name(pick)
             if _fem and _nm == "Charon":

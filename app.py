@@ -326,7 +326,7 @@ $("mic").onclick = function(){
   };
   rec.onend = function(){ listening = false; $("mic").textContent = "बोलकर लिखें"; setStatus("बोलना बंद हुआ। अब भेजें दबाइए।"); };
   rec.onerror = function(e){ setStatus("माइक में दिक्कत: " + e.error); };
-  rec.start(); listening = true; $("mic").textContent = "बोलना बंद करें"; setStatus("सुन रहा हूँ, बोलिए।");
+  rec.start(); listening = true; $("mic").textContent = "बोलना बंद करें"; setStatus("सुन रही हूँ, बोलिए।");
 };
 $("msg").addEventListener("keydown", function(e){ if(e.key==="Enter" && (e.ctrlKey||e.metaKey)){ e.preventDefault(); $("f").requestSubmit(); } });
 $("f").onsubmit = function(ev){
@@ -824,8 +824,8 @@ def deep_dive(chat_id, topic):
         if lab and lab not in srcs:
             srcs.append(lab)
     tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
-    tg_send_text(chat_id, ("डीप डाइव शुरू - %s\n\nपहले भागों की सूची बना रहा हूँ, फिर हर भाग तैयार होते हो "
-                           "भेजूँगा। कुछ मिनट लगेंगे।") % topic)
+    tg_send_text(chat_id, ("डीप डाइव शुरू - %s\n\nपहले भागों की सूची बना रही हूँ, फिर हर भाग तैयार होते हो "
+                           "भेजूँगी। कुछ मिनट लगेंगे।") % topic)
     try:
         titles = deepdive.plan(topic, deep_ask, block, level)
     except Exception as e:
@@ -849,7 +849,7 @@ def deep_dive(chat_id, topic):
                 print("deep section error", i, attempt, repr(e)[:200], flush=True)
                 time.sleep(20 if attempt == 1 else 5)
         if not body:
-            tg_send_text(chat_id, "भाग %d/%d - %s नहीं बन पाया। आगे बढ़ रहा हूँ, अंत में बताऊँगा।" % (i, n, title))
+            tg_send_text(chat_id, "भाग %d/%d - %s नहीं बन पाया। आगे बढ़ रही हूँ, अंत में बताऊँगी।" % (i, n, title))
             continue
         parts.append({"title": title, "text": body})
         tg_send_text(chat_id, "भाग %d/%d - %s\n\n%s" % (i, n, title, body))
@@ -882,7 +882,7 @@ def pdf_deepdive(chat_id):
     except Exception:
         level = ""
     tg_call("sendChatAction", {"chat_id": chat_id, "action": "typing"})
-    tg_send_text(chat_id, "इस PDF का डीप डाइव शुरू - पहले भागों की सूची बना रहा हूँ, कुछ मिनट लगेंगे।")
+    tg_send_text(chat_id, "इस PDF का डीप डाइव शुरू - पहले भागों की सूची बना रही हूँ, कुछ मिनट लगेंगे।")
     try:
         titles = deepdive.plan(topic, deep_ask, block, level)
     except Exception as e:
@@ -979,7 +979,7 @@ def deep_voice(chat_id, arg):
         chunks = chunks[:40]
         trimmed = True
     tg_send_text(chat_id, "आवाज़ बन रही है - %d हिस्से। कुछ मिनट लगेंगे, बनकर एक साथ आएगी।%s" % (
-        len(chunks), " पूरी आवाज़ बहुत लंबी थी, इसलिए शुरुआती 40 हिस्से बना रहा हूँ।" if trimmed else ""))
+        len(chunks), " पूरी आवाज़ बहुत लंबी थी, इसलिए शुरुआती 40 हिस्से बना रही हूँ।" if trimmed else ""))
     oggs = []
     voice_mark = len(VOICE_LOG)
     # पहले छोटी जाँच: Gemini की अच्छी आवाज़ मिल रही है या नहीं। पूरी आवाज़ एक ही आवाज़ में रहे, इसलिए
@@ -1084,9 +1084,9 @@ WELCOME = """नमस्ते आज़ाद! मैं आपका स्�
 HELP = """कैसे इस्तेमाल करें:
 
 1. सवाल लिखकर भेजिए, या माइक दबाकर बोलिए। हर जवाब पहले लिखकर आएगा, फिर उसी जवाब की आवाज़ आएगी (आवाज़ बनने में थोड़ा समय लगता है)। कोई बटन नहीं है - सब कुछ टाइप करके या बोलकर।
-2. फ़ोटो या PDF भेजिए - उसे पढ़कर जवाब दूँगा।
+2. फ़ोटो या PDF भेजिए - उसे पढ़कर जवाब दूँगी।
 3. "आवाज़ में सुनो" दबाने पर पिछला जवाब आवाज़ में आएगा।
-4. "नई बातचीत" दबाने पर पुरानी बात भूल जाऊँगा।
+4. "नई बातचीत" दबाने पर पुरानी बात भूल जाऊँगी।
 5. Word फ़ाइल चाहिए तो लिखिए - "इसका Word फ़ाइल बनाओ"।
 6. /quiz - 5 सवालों का अभ्यास। /ans 1 3 2 4 1 से जवाब जाँचिए।
 7. /notes विषय - उस विषय के नोट्स Word फ़ाइल में।
@@ -1225,7 +1225,7 @@ def pdf_work(chat_id, data, name=None):
     txt = pdf_text(data)
     if len(txt) < 200:
         tg_send_text(chat_id, ("यह PDF स्कैन की हुई कॉपी लगती है - इसमें से टेक्स्ट नहीं निकलता, इसलिए नोट्स या आवाज़ नहीं बन सकती।\n\n"
-                               "इसके बदले ये काम करेंगे: उसी फ़ाइल का टेक्स्ट वाला PDF भेजिए, या पन्नों की फ़ोटो भेजिए - उन्हें पढ़कर नोट्स और आवाज़ बना दूँगा।"))
+                               "इसके बदले ये काम करेंगे: उसी फ़ाइल का टेक्स्ट वाला PDF भेजिए, या पन्नों की फ़ोटो भेजिए - उन्हें पढ़कर नोट्स और आवाज़ बना दूँगी।"))
         return
     txt = txt[:60000]
     PDF_STATE[chat_id] = {"text": txt, "name": name, "at": time.time()}
@@ -1470,7 +1470,8 @@ GENDER_FILE = "/tmp/gender_choice.json"
 GENDER = {}
 _gender_lock = threading.Lock()
 
-GENDER_F_PROMPT = "\n\nबोलने का ढंग: आप स्त्रीलिंग में बोलिए - जैसे मैं बताऊँगी, मैं कर रही हूँ, मुझे लगी, मैं समझ गई, मैं तैयार हूँ। पुल्लिंग रूप (बताऊँगा, कर रहा हूँ, समझ गया) मत लिखिए। बात वही रहे, सिर्फ़ लहजा स्त्रीलिंग का हो।"
+GENDER_F_PROMPT = "\n\nबोलने का ढंग: आप स्त्रीलिंग में बोलिए - जैसे मैं बताऊँगी, मैं कर रही हूँ, मुझे लगी, मैं समझ गई, मैं तैयार हूँ। पुल्लिंग रूप (बताऊँगी, कर रही हूँ, समझ गई) मत लिखिए। बात वही रहे, सिर्फ़ लहजा स्त्रीलिंग का हो।"
+TG_SYSTEM = TG_SYSTEM + GENDER_F_PROMPT
 
 
 def _gender_load():
@@ -1496,17 +1497,12 @@ def gender_of(chat_id):
     g = GENDER.get(str(chat_id))
     if g:
         return g
-    try:
-        if dil_state(chat_id)["on"]:
-            return "f"
-    except Exception:
-        pass
-    return ""
+    return "f"
 
 
 def gender_prompt(chat_id):
-    if gender_of(chat_id) == "f":
-        return GENDER_F_PROMPT
+    if gender_of(chat_id) == "m":
+        return "\n\nइस बातचीत में लड़के जैसी बोली चुनी गई है - पुल्लिंग रूप लिखिए।"
     return ""
 
 
@@ -2010,9 +2006,9 @@ def _form_say(chat_id, key, val):
 
 def form_help():
     return ("फ़ॉर्म भरने के लिए आपकी जानकारी मेरे पास सेव है।\n\n"
-            "जो चाहिए उसका नाम लिखिए - जैसे आधार नंबर, जन्म तिथि, पता, पिता का नाम। मैं सिर्फ़ वही कीमत भेजूँगा, आप उसे फ़ॉर्म के खाने में टाइप कर लीजिए।\n\n"
+            "जो चाहिए उसका नाम लिखिए - जैसे आधार नंबर, जन्म तिथि, पता, पिता का नाम। मैं सिर्फ़ वही कीमत भेजूँगी, आप उसे फ़ॉर्म के खाने में टाइप कर लीजिए।\n\n"
             "पूरी सूची देखनी हो तो सूची लिखिए। नई जानकारी जोड़नी या सुधारनी हो तो सेट लिखिए। फ़ॉर्म भरना शुरू करने के लिए फ़ॉर्म भरना है लिखिए।\n\n"
-            "साफ़ बात - मैं किसी सरकारी साइट पर फ़ॉर्म नहीं भरता और कुछ जमा नहीं करता। भरना और जमा करना आप खुद करेंगे, मैं सिर्फ़ जानकारी बताता हूँ।")
+            "साफ़ बात - मैं किसी सरकारी साइट पर फ़ॉर्म नहीं भरती और कुछ जमा नहीं करती। भरना और जमा करना आप खुद करेंगे, मैं सिर्फ़ जानकारी बताती हूँ।")
 
 
 def form_list(chat_id):
@@ -2029,7 +2025,7 @@ def form_list(chat_id):
     if missing:
         lines.append("अभी नहीं है - " + ", ".join(missing))
     lines.append("")
-    lines.append("जो चाहिए उसका नाम लिखिए, मैं कीमत भेज दूँगा।")
+    lines.append("जो चाहिए उसका नाम लिखिए, मैं कीमत भेज दूँगी।")
     tg_send_text(chat_id, "\n".join(lines))
     msg = "आपकी जानकारी सेव है। जो चाहिए उसका नाम लिखिए।"
     if missing:
@@ -2120,10 +2116,10 @@ def form_plain(chat_id, text):
     if ("फ़ॉर्म" in t or "फॉर्म" in t or "form" in low) and ("भरन" in t or "भर रह" in t or "भरूँ" in t or "bhar" in low):
         _form_mode[chat_id] = {"setup": False}
         msg = ("ठीक है। जो खाना भरना हो उसका नाम लिखिए - जैसे नाम, पिता का नाम, जन्म तिथि, आधार नंबर, पता, वर्ग, दिव्यांगता, यूडीआईडी, मोबाइल, ईमेल, 10वीं, 12वीं, बैंक। "
-               "मैं सिर्फ़ कीमत भेजूँगा, भरना आप खुद करेंगे। मैं किसी साइट पर फ़ॉर्म नहीं भरता और कुछ जमा नहीं करता। बंद करना हो तो बंद लिखिए।")
+               "मैं सिर्फ़ कीमत भेजूँगी, भरना आप खुद करेंगे। मैं किसी साइट पर फ़ॉर्म नहीं भरती और कुछ जमा नहीं करती। बंद करना हो तो बंद लिखिए।")
         tg_send_text(chat_id, msg)
         tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
-        vp = make_voice("ठीक है। जो खाना भरना हो उसका नाम लिखिए। मैं सिर्फ़ कीमत बताऊँगा, भरना आप खुद करेंगे।", limit=300)
+        vp = make_voice("ठीक है। जो खाना भरना हो उसका नाम लिखिए। मैं सिर्फ़ कीमत बताऊँगी, भरना आप खुद करेंगे।", limit=300)
         if vp:
             tg_send_voice(chat_id, vp)
         return True
@@ -2141,7 +2137,7 @@ def form_plain(chat_id, text):
         return False
     val = _form_data(chat_id).get(key)
     if not val:
-        tg_send_text(chat_id, _form_label(key) + " अभी सेव नहीं है। बताइए तो सेव कर लूँगा, या सेट लिखकर जोड़िए।")
+        tg_send_text(chat_id, _form_label(key) + " अभी सेव नहीं है। बताइए तो सेव कर लूँगी, या सेट लिखकर जोड़िए।")
         return True
     return _form_say(chat_id, key, val)
 
@@ -2185,7 +2181,7 @@ def open_link(chat_id, url, question):
         tg_send_text(chat_id, "लिंक ठीक नहीं लगा। ऐसे भेजिए: /open https://example.com")
         return
     if not _BROWSER_LOCK.acquire(blocking=False):
-        tg_send_text(chat_id, "अभी एक पेज खुल रहा है। एक बार में एक ही पेज खोल सकता हूँ, थोड़ी देर बाद भेजिए।")
+        tg_send_text(chat_id, "अभी एक पेज खुल रहा है। एक बार में एक ही पेज खोल सकती हूँ, थोड़ी देर बाद भेजिए।")
         return
     done = {"v": False}
 
@@ -2206,7 +2202,7 @@ def open_link(chat_id, url, question):
             return
         done["v"] = True
         if res.get("login"):
-            tg_send_text(chat_id, "यह पेज खुला, पर इसमें लॉगिन माँगा जा रहा है। मैं लॉगिन नहीं करता, इसलिए यहीं रोक रहा हूँ। लॉगिन के बिना दिखने वाला पेज भेजिए।")
+            tg_send_text(chat_id, "यह पेज खुला, पर इसमें लॉगिन माँगा जा रहा है। मैं लॉगिन नहीं करती, इसलिए यहीं रोक रही हूँ। लॉगिन के बिना दिखने वाला पेज भेजिए।")
             return
         text = (res.get("text") or "").strip()
         if len(text) < 50:
@@ -2431,7 +2427,7 @@ def book_run(chat_id, st):
         body = "किताब तैयार - %s, कुल लगभग %d पेज।" % (topic, done)
         tg_send_text(chat_id, body)
     elif failed:
-        body = ("रुक गया - अब तक लगभग %d पेज बन गए हैं और जो बना है वह भेज दिया। "
+        body = ("रुक गया - अब तक लगभग %d पेज बन गए हैं और जो बना है वह भेज दी। "
                 "आगे बढ़ाने के लिए /continue भेजिए।" % done)
         tg_send_text(chat_id, body)
     else:
@@ -2553,7 +2549,7 @@ def portal_login(chat_id, key):
     p = PORTALS[key]
     creds = _portal_creds(key)
     if not creds:
-        tg_send_text(chat_id, "%s का लॉगिन अभी सेट नहीं है। सेट होते ही बता दूँगा।" % p["name"])
+        tg_send_text(chat_id, "%s का लॉगिन अभी सेट नहीं है। सेट होते ही बता दूँगी।" % p["name"])
         return
     user, password = creds
     from playwright.sync_api import sync_playwright
@@ -2719,7 +2715,7 @@ def portal_fill(chat_id, num):
             low_url = (pg.url or "").lower()
             body = (pg.content() or "").lower()
             if "errorpage" in low_url or "system administrator" in body:
-                tg_send_text(chat_id, "पोर्टल ने त्रुटि वाला पेज दिखाया। यह पोर्टल की गड़बड़ी है, मैं दोबारा कोशिश नहीं करूँगा।")
+                tg_send_text(chat_id, "पोर्टल ने त्रुटि वाला पेज दिखाया। यह पोर्टल की गड़बड़ी है, मैं दोबारा कोशिश नहीं करूँगी।")
                 return
             if _has_captcha(pg):
                 tg_send_text(chat_id, "इस पेज पर कैप्चा है। यह मैं नहीं भर सकता - यह कदम आपको अपने फ़ोन से करना होगा।")
@@ -2779,9 +2775,9 @@ def portal_fill(chat_id, num):
             lines.append("")
             lines.append("जमा कर दूँ?")
             lines.append("")
-            lines.append("सब ठीक लगे तो हाँ लिखिए - तभी जमा करूँगा। हाँ नहीं लिखा तो कुछ जमा नहीं होगा।")
+            lines.append("सब ठीक लगे तो हाँ लिखिए - तभी जमा करूँगी। हाँ नहीं लिखा तो कुछ जमा नहीं होगा।")
             lines.append("")
-            lines.append("पूरा फ़ॉर्म PDF में और आवाज़ में भी भेज रहा हूँ - सुनकर हर खाना जाँच लीजिए।")
+            lines.append("पूरा फ़ॉर्म PDF में और आवाज़ में भी भेज रही हूँ - सुनकर हर खाना जाँच लीजिए।")
             tg_send_text(chat_id, "\n".join(lines))
             tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
             if _pdf_ok:
@@ -2792,7 +2788,7 @@ def portal_fill(chat_id, num):
             _speak = ("%s में भरे खाने। " % title) + "। ".join("%s - %s" % (l, v) for l, v in filled)
             if unmatched:
                 _speak = _speak + "। जो खाने नहीं भर पाया: " + "। ".join(unmatched[:8])
-            _speak = _speak + "। जमा कर दूँ? हाँ लिखिए तो जमा करूँगा, वरना कुछ नहीं होगा।"
+            _speak = _speak + "। जमा कर दूँ? हाँ लिखिए तो जमा करूँगी, वरना कुछ नहीं होगा।"
             vp = make_voice(_speak, limit=1200)
             if vp:
                 tg_send_voice(chat_id, vp)
@@ -2850,7 +2846,7 @@ def portal_submit(chat_id, confirmed=False):
                 shot = None
             st["await_yes"] = False
             _portal_save(chat_id, st)
-            tg_send_text(chat_id, "सबमिट कर दिया। पोर्टल ने जो पेज दिया, उसकी PDF और स्क्रीनशॉट भेज रहा हूँ - जाँच लीजिए।")
+            tg_send_text(chat_id, "सबमिट कर दी। पोर्टल ने जो पेज दिया, उसकी PDF और स्क्रीनशॉट भेज रही हूँ - जाँच लीजिए।")
             if _ack_ok:
                 try:
                     tg_send_document(chat_id, ack_pdf, "portal_acknowledgement.pdf")
@@ -3218,7 +3214,7 @@ def tg_handle(update):
                 with _gender_lock:
                     GENDER[str(chat_id)] = "m"
                     _gender_save()
-                _gm = "ठीक है, अब लड़के की तरह बात करूँगा।"
+                _gm = "ठीक है, अब लड़के जैसी बोली में जवाब दूँगी।"
                 tg_send_text(chat_id, _gm)
                 tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
                 _gv = make_voice(_gm, limit=300)
@@ -3465,14 +3461,14 @@ def tg_handle(update):
             if est > 40:
                 fit = max(1, int(40 / rate))
                 tg_send_text(chat_id, ("%d मिनट का वीडियो लगभग %d MB का बनेगा, और Telegram में %d MB से बड़ी फ़ाइल नहीं भेजी जा सकती। "
-                                       "इसलिए इतना बड़ा वीडियो बनाकर भेज नहीं पाऊँगा। "
-                                       "अभी %d मिनट तक का बना सकता हूँ - /video %s %d भेजिए।") % (minutes, int(est), 45, fit, topic, fit))
+                                       "इसलिए इतना बड़ा वीडियो बनाकर भेज नहीं पाऊँगी। "
+                                       "अभी %d मिनट तक का बना सकती हूँ - /video %s %d भेजिए।") % (minutes, int(est), 45, fit, topic, fit))
                 return
             if not VIDEO_LOCK.acquire(blocking=False):
                 tg_send_text(chat_id, "एक वीडियो पहले से बन रहा है। उसके खत्म होने का इंतज़ार कीजिए।")
                 return
             try:
-                tg_send_text(chat_id, "%s पर लगभग %d मिनट का वीडियो बना रहा हूँ। स्लाइड और आवाज़ बनते-बनते बताता रहूँगा। इस दौरान बॉट थोड़ा धीमा रहेगा।" % (topic, minutes))
+                tg_send_text(chat_id, "%s पर लगभग %d मिनट का वीडियो बना रही हूँ। स्लाइड और आवाज़ बनते-बनते बताता रहूँगा। इस दौरान बॉट थोड़ा धीमा रहेगा।" % (topic, minutes))
                 out, size, secs, err = build_video(chat_id, topic, minutes)
                 if not out:
                     tg_send_text(chat_id, err or "वीडियो नहीं बन पाया।")
@@ -3520,7 +3516,7 @@ def tg_handle(update):
                     if arg not in PORTALS:
                         tg_send_text(chat_id, "अभी DSSSB, SSC और RRB का लॉगिन है। ऐसे भेजिए: /login dsssb")
                         return
-                    tg_send_text(chat_id, "%s खोल रहा हूँ..." % PORTALS[arg]["name"])
+                    tg_send_text(chat_id, "%s खोल रही हूँ..." % PORTALS[arg]["name"])
                     portal_login(chat_id, arg)
                 elif low.startswith("/otp"):
                     code = text.split(maxsplit=1)[1].strip() if len(text.split()) > 1 else ""
@@ -3558,7 +3554,7 @@ def tg_handle(update):
                     tg_send_text(chat_id, "एक किताब पहले से बन रही है, उसके खत्म होने का इंतज़ार कीजिए।")
                     return
                 try:
-                    tg_send_text(chat_id, "ठीक है, %s आगे बढ़ा रहा हूँ - अब तक %d पेज।" % (st["topic"], int(st.get("done") or 0)))
+                    tg_send_text(chat_id, "ठीक है, %s आगे बढ़ा रही हूँ - अब तक %d पेज।" % (st["topic"], int(st.get("done") or 0)))
                     book_run(chat_id, st)
                 finally:
                     BOOK_LOCK.release()
@@ -3579,7 +3575,7 @@ def tg_handle(update):
             try:
                 st = {"topic": topic, "target": pages, "done": 0, "section": 1, "chunk_no": 0, "started": time.time()}
                 _book_save_state(chat_id, st)
-                tg_send_text(chat_id, "%s पर किताब बना रहा हूँ, लगभग %d पेज। हर भाग तैयार होते ही भेजता रहूँगा।" % (topic, pages))
+                tg_send_text(chat_id, "%s पर किताब बना रही हूँ, लगभग %d पेज। हर भाग तैयार होते ही भेजता रहूँगा।" % (topic, pages))
                 book_run(chat_id, st)
             finally:
                 BOOK_LOCK.release()
@@ -3718,7 +3714,7 @@ def tg_handle(update):
                     _reminders.append(rem)
                     _rem_save()
                 when_txt = time.strftime("%d-%m-%Y %H:%M", time.localtime(rem["when"]))
-                body = "ठीक है, " + when_txt + " पर याद दिला दूँगा: " + rem["text"]
+                body = "ठीक है, " + when_txt + " पर याद दिला दूँगी: " + rem["text"]
                 tg_send_text(chat_id, body)
                 tg_call("sendChatAction", {"chat_id": chat_id, "action": "record_voice"})
                 vp = make_voice(body)
@@ -3784,11 +3780,11 @@ def tg_handle(update):
                 if not text:
                     text = "इस PDF की सामग्री पढ़कर जवाब दीजिए।"
             else:
-                tg_send_text(chat_id, "अभी सिर्फ़ PDF फ़ाइल पढ़ सकता हूँ। फ़ोटो, आवाज़ या सवाल भेजिए।")
+                tg_send_text(chat_id, "अभी सिर्फ़ PDF फ़ाइल पढ़ सकती हूँ। फ़ोटो, आवाज़ या सवाल भेजिए।")
                 return
 
         if not text:
-            tg_send_text(chat_id, "कुछ लिखिए या आवाज़ भेजिए, मैं जवाब दूँगा।")
+            tg_send_text(chat_id, "कुछ लिखिए या आवाज़ भेजिए, मैं जवाब दूँगी।")
             return
 
         if low.startswith("/pdfdeep") or low.startswith("/pdfdive"):

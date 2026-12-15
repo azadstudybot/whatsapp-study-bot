@@ -163,6 +163,10 @@ TWO_NUM_PATTERNS = [
     (r"(\d+(?:\.\d+)?)\s*(?:में\s*से|से)\s*(\d+(?:\.\d+)?)\s*(?:को\s*)?घटा", "-"),
     (r"(\d+(?:\.\d+)?)\s*का\s*(\d+(?:\.\d+)?)\s*गुणा", "*"),
     (r"(\d+(?:\.\d+)?)\s*(?:को|का)\s*(\d+(?:\.\d+)?)\s*जोड़", "+"),
+    (r"(\d+(?:\.\d+)?)\s*गुणा\s*(\d+(?:\.\d+)?)", "*"),
+    (r"(\d+(?:\.\d+)?)\s*भाग\s*(\d+(?:\.\d+)?)", "/"),
+    (r"(\d+(?:\.\d+)?)\s*(?:जोड़|जमा)\s*(\d+(?:\.\d+)?)", "+"),
+    (r"(\d+(?:\.\d+)?)\s*घटा\s*(\d+(?:\.\d+)?)", "-"),
 ]
 
 
@@ -430,26 +434,92 @@ def _profit(q):
 
 # ---------------------------------------------------------------- ब्याज
 
+def _interest_parts(t):
+    """ब्याज के तीन हिस्से - मूलधन, दर, समय - आम बोलचाल के ढंग से भी सही।
+    दर वह संख्या है जिसके आगे % या प्रतिशत/फ़ीसदी हो; समय वह जिसके आगे साल/महीने/दिन हो।
+    एक ही संख्या दो बार काम में नहीं आती, इसलिए "2 साल" को दर मत समझो।"""
+    used = []
+
+    def free(a, b):
+        return all(b <= x or a >= y for x, y in used)
+
+    r = None
+    y = None
+    p = None
+    for m in re.finditer(r"(\d+(?:\.\d+)?)\s*(?:%|प्रतिशत|फ़ीसदी|फीसदी|percent)", t):
+        if free(m.start(1), m.end(1)):
+            r = float(m.group(1))
+            used.append((m.start(1), m.end(1)))
+            break
+    for m in re.finditer(r"(\d+(?:\.\d+)?)\s*(साल|वर्ष|महीने|माह|महीना|दिन)", t):
+        if free(m.start(1), m.end(1)):
+            y = float(m.group(1))
+            u = m.group(2)
+            used.append((m.start(1), m.end(1)))
+            if "दिन" in u:
+                y = y / 365.0
+            elif "मही" in u:
+                y = y / 12.0
+            break
+    for kw in ("मूलधन", "मूल राशि", "मूलराशि", "धनराशि"):
+        for mm in re.finditer(kw, t):
+            seg = t[mm.end():mm.end() + 24]
+            for nm in re.finditer(r"\d+(?:\.\d+)?", seg):
+                a = mm.end() + nm.start()
+                b = mm.end() + nm.end()
+                if free(a, b):
+                    p = float(nm.group())
+                    used.append((a, b))
+                    break
+            if p is not None:
+                break
+        if p is not None:
+            break
+    if p is None:
+        for kw in ("रुपये", "रुपए", "रुपयों", "₹"):
+            for mm in re.finditer(kw, t):
+                st = max(0, mm.start() - 24)
+                seg = t[st:mm.start()]
+                nums = list(re.finditer(r"\d+(?:\.\d+)?", seg))
+                if not nums:
+                    continue
+                nm = nums[-1]
+                a = st + nm.start()
+                b = st + nm.end()
+                if free(a, b):
+                    p = float(nm.group())
+                    used.append((a, b))
+                    break
+            if p is not None:
+                break
+    if r is None:
+        for mm in re.finditer("दर", t):
+            seg = t[mm.end():mm.end() + 18]
+            for nm in re.finditer(r"\d+(?:\.\d+)?", seg):
+                a = mm.end() + nm.start()
+                b = mm.end() + nm.end()
+                if free(a, b):
+                    r = float(nm.group())
+                    used.append((a, b))
+                    break
+            if r is not None:
+                break
+    if p is None:
+        for nm in re.finditer(r"\d+(?:\.\d+)?", t):
+            if free(nm.start(), nm.end()):
+                p = float(nm.group())
+                used.append((nm.start(), nm.end()))
+                break
+    return p, r, y
+
+
 def _interest(q):
     t = _n(q)
     if not _has(t, "ब्याज", "ब्याज़", "interest"):
         return None
     ci = _has(t, "चक्रवृद्धि", "compound")
-    p = _after(t, ["मूलधन", "मूल राशि"])
-    if p is None:
-        p = _before_num(t, ["रुपये", "रुपए", "रुपयों", "का ब्याज", "पर ब्याज"])
-    r = _before_num(t, ["प्रतिशत", "फ़ीसदी", "फीसदी"])
-    if r is None:
-        r = _after(t, ["दर"])
-    if p is None or r is None:
-        return None
-    m = re.search(r"(\d+(?:\.\d+)?)\s*(?:साल|वर्ष)", t)
-    if m:
-        years = float(m.group(1))
-    else:
-        m = re.search(r"(\d+(?:\.\d+)?)\s*(?:महीने|माह)", t)
-        years = float(m.group(1)) / 12 if m else None
-    if years is None:
+    p, r, years = _interest_parts(t)
+    if p is None or r is None or years is None:
         return None
     p_f, r_f, y_f = _frac(p), _frac(r), _frac(years)
     if ci:

@@ -3243,10 +3243,14 @@ def ca_thread():
         try:
             now = _ist_now()
             today = now.strftime("%d-%m-%Y")
-            if now.hour == DAILY_CA_HOUR and now.minute < 15 and _CA.get("sent_date") != today:
-                text = daily_ca(force=True)
+            if DAILY_CA_HOUR <= now.hour < 13 and _CA.get("sent_date") != today:
                 chat = _CA.get("chat") or os.environ.get("TELEGRAM_CHAT_ID")
-                if text and chat:
+                if not chat:
+                    # अभी उसका कोई संदेश नहीं आया, चैट पता नहीं - खुराक बाद में, जैसे ही पता चले
+                    time.sleep(120)
+                    continue
+                text = daily_ca(force=True)
+                if text:
                     tg_send_text(chat, "आज का करेंट अफेयर्स\n\n" + text)
                     _CA["sent_date"] = today
                     _ca_save()

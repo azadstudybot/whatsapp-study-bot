@@ -4475,6 +4475,8 @@ def tg_status(secret):
         "tts_model": TTS_MODEL,
         "chats": len(_sessions),
         "form": bool(FORM_TEXT),
+        "chat": _CA.get("chat"),
+        "ca_sent": _CA.get("sent_date"),
         "version": "tg-2",
         "kb": (study_kb.stats() if study_kb else None),
     })

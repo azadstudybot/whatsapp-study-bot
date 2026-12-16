@@ -445,6 +445,7 @@ def _interest_parts(t):
 
     r = None
     y = None
+    ytxt = None
     p = None
     for m in re.finditer(r"(\d+(?:\.\d+)?)\s*(?:%|प्रतिशत|फ़ीसदी|फीसदी|percent)", t):
         if free(m.start(1), m.end(1)):
@@ -453,13 +454,18 @@ def _interest_parts(t):
             break
     for m in re.finditer(r"(\d+(?:\.\d+)?)\s*(साल|वर्ष|महीने|माह|महीना|दिन)", t):
         if free(m.start(1), m.end(1)):
-            y = float(m.group(1))
+            n = float(m.group(1))
             u = m.group(2)
             used.append((m.start(1), m.end(1)))
             if "दिन" in u:
-                y = y / 365.0
+                y = n / 365.0
+                ytxt = "%s दिन" % num(n)
             elif "मही" in u:
-                y = y / 12.0
+                y = n / 12.0
+                ytxt = "%s महीने" % num(n)
+            else:
+                y = n
+                ytxt = "%s साल" % num(n)
             break
     for kw in ("मूलधन", "मूल राशि", "मूलराशि", "धनराशि"):
         for mm in re.finditer(kw, t):
@@ -510,7 +516,7 @@ def _interest_parts(t):
                 p = float(nm.group())
                 used.append((nm.start(), nm.end()))
                 break
-    return p, r, y
+    return p, r, y, ytxt
 
 
 def _interest(q):
@@ -518,7 +524,7 @@ def _interest(q):
     if not _has(t, "ब्याज", "ब्याज़", "interest"):
         return None
     ci = _has(t, "चक्रवृद्धि", "compound")
-    p, r, years = _interest_parts(t)
+    p, r, years, ytxt = _interest_parts(t)
     if p is None or r is None or years is None:
         return None
     p_f, r_f, y_f = _frac(p), _frac(r), _frac(years)
@@ -527,7 +533,7 @@ def _interest(q):
             return None
         amount = p_f * (1 + r_f / 100) ** int(y_f)
         interest = amount - p_f
-        steps = ["मूलधन %s, दर %s प्रतिशत सालाना, समय %s साल।" % (money(p), num(r), num(years)),
+        steps = ["मूलधन %s, दर %s प्रतिशत सालाना, समय %s।" % (money(p), num(r), ytxt),
                  "चक्रवृद्धि ब्याज में हर साल का ब्याज मूलधन में जुड़ जाता है, इसलिए हर साल रकम बढ़ती जाती है।"]
         cur = p_f
         for yr in range(1, int(y_f) + 1):
@@ -542,7 +548,7 @@ def _interest(q):
                      "चक्रवृद्धि ब्याज बराबर %s, और कुल मिश्रधन %s" % (money(interest), money(amount)))
     si = p_f * r_f * y_f / 100
     steps = [
-        "मूलधन %s, दर %s प्रतिशत सालाना, समय %s साल।" % (money(p), num(r), num(years)),
+        "मूलधन %s, दर %s प्रतिशत सालाना, समय %s।" % (money(p), num(r), ytxt),
         "साधारण ब्याज का तरीका है, मूलधन गुणा दर गुणा समय, फिर 100 से भाग।",
         _calc_line(p, "*", r, p_f * r_f) + "।",
         _calc_line(p_f * r_f, "*", num(years), p_f * r_f * y_f) + "।",
